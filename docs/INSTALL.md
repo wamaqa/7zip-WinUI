@@ -2,11 +2,11 @@
 
 ## 1. 生成 MSIX / MSIXBUNDLE
 
-打包由 WinUI 3 项目设置直接完成：`src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj` 启用了单项目 MSIX 工具（`WindowsPackageType=MSIX`、`EnableMsixTooling=true`、`GenerateAppxPackageOnBuild=true`，`AppxManifest` 指向 `src\7zip.Package\Package.appxmanifest`），**不需要也不使用任何打包脚本**。构建 `7zip.WinUI.Fm`（或其所在解决方案）时会自动构建依赖项目并把它们收集进包：
+打包由独立的 **Windows Application Packaging Project**（`src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj`，项目名 `7zip.WinUI.Package`）完成，**不需要也不使用任何打包脚本**。该工程通过项目设置（`GenerateAppxPackageOnBuild=true`、`EntryPointExe=FM\7zFM.exe`、`AppxManifest=Package.appxmanifest`）驱动 MSIX 打包，构建时会先构建 `7zip.WinUI.Fm`、`7zip.WinUI.Gui`、`7zip.ShellExt`，再把以下内容收入包内：
 
-- `7zFM.exe`（包根目录，主应用 `App7zFM`）
+- `FM\7zFM.exe`（主应用 `App7zFM`）
 - `Gui\7zG.exe`（第二个 WinUI 3 应用 `App7zG`，独立子目录避免 XBF/PRI 资源重名）
-- `7zipShellExt.dll`（包根目录，`ComServer` 指向它）
+- `FM\7zipShellExt.dll`（`ComServer` 指向它）
 - `Assets\`（Logo、`7zip.ico`）
 - `Notices\`（`THIRD-PARTY-NOTICES.md` 与 `docs\licenses\*`）
 
@@ -18,19 +18,20 @@ msbuild 7zip.WinUI.sln -t:Restore -p:Configuration=Release -p:Platform=x64
 
 # Release x64（Debug 同理；arm64 改 Platform=arm64）
 msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=x64 -m
+msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=arm64 -m
 
 # x64 + arm64 MSIXBUNDLE（由项目属性 AppxBundle / AppxBundlePlatforms 控制）
-msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m
+msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m
 ```
 
 说明：
 
 - 产物位于 `artifacts\msix\`：
-  - 单架构：`7zip.WinUI.Fm_<版本>_x64_Test\7zip.WinUI.Fm_<版本>_x64.msix`（Debug 会带 `_Debug` 后缀；arm64 为 `..._arm64_Test\..._arm64.msix`）
-  - Bundle：`7zip.WinUI.Fm_<版本>_Test\7zip.WinUI.Fm_<版本>_x64_arm64.msixbundle`
-  - 同目录下的 `Dependencies\` 包含 MSIX 工具解析出的 VCLibs 依赖包，`Add-AppDevPackage.ps1` 为自动生成的开发安装脚本。
-- 包版本唯一来源是 `src\7zip.Package\Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`），修改版本直接改清单。
-- `ProcessorArchitecture` 无需手改：MSIX 工具按构建平台（`x64`/`arm64`）生成最终 `AppxManifest.xml`，并合并资源为包根 `resources.pri`。
+  - 单架构：`7zip.WinUI.Package_<版本>_x64_Test\7zip.WinUI.Package_<版本>_x64.msix`（Debug 会带 `_Debug` 后缀；arm64 为 `..._arm64_Test\..._arm64.msix`）
+  - Bundle：`7zip.WinUI.Package_<版本>_Test\7zip.WinUI.Package_<版本>_x64_arm64.msixbundle`（可能附带语言资源包 `*_language-*.msix`）
+  - 同目录下的 `Add-AppDevPackage.ps1`/`Install.ps1` 为 MSIX 工具自动生成的开发安装脚本。WAP 生成的清单只声明 `Windows.Desktop` 目标设备族，本包为 self-contained（不依赖 Windows App SDK 框架包）。
+- 包版本唯一来源是 `src\7zip.WinUI.Package\Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`），修改版本直接改清单。
+- `ProcessorArchitecture` 无需手改：WAP 按构建平台（`x64`/`arm64`）生成最终 `AppxManifest.xml`；两个应用各自保留自己的 `7zFM.pri`/`7zG.pri` 与 XBF 资源，包根另生成 `resources.pri`。
 - `AppxBundle=Never`（默认）时只生成当前平台单包；传 `-p:AppxBundle=Always` 时按 `AppxBundlePlatforms`（默认 `x64|arm64`）同时构建并打包两个架构。命令行覆盖带 `|`/`;` 的属性值时需注意 PowerShell 引号，一般直接使用项目默认值即可。
 - 需要跳过打包的快速迭代可传 `-p:GenerateAppxPackageOnBuild=false`。
 
@@ -71,12 +72,12 @@ Import-Certificate -FilePath artifacts\certs\devsign.cer -CertStoreLocation Cert
 
 ```powershell
 $pfx = (Resolve-Path artifacts\certs\devsign.pfx).Path
-msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 `
+msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 `
     -p:PackageCertificateKeyFile=$pfx `
     -p:PackageCertificatePassword=7zip-dev-cert -m
 
 # Bundle 同理，追加 -p:AppxBundle=Always
-msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 `
+msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 `
     -p:AppxBundle=Always `
     -p:PackageCertificateKeyFile=$pfx `
     -p:PackageCertificatePassword=7zip-dev-cert -m
@@ -89,7 +90,7 @@ msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Plat
 ### 方式 B：使用已安装证书（证书存储中的指纹）
 
 ```powershell
-msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 `
+msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 `
     -p:AppxPackageSigningEnabled=true `
     -p:PackageCertificateThumbprint=<SHA1-THUMBPRINT> `
     -p:AppxPackageSigningTimestampServerUrl=http://timestamp.digicert.com -m
@@ -110,10 +111,10 @@ msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Plat
 
 ```powershell
 # 安装单架构包（先确保证书已被信任；允许旁加载开发包）
-Add-AppxPackage -Path artifacts\msix\7zip.WinUI.Fm_1.0.0.0_x64_Test\7zip.WinUI.Fm_1.0.0.0_x64.msix
+Add-AppxPackage -Path artifacts\msix\7zip.WinUI.Package_1.0.0.0_x64_Test\7zip.WinUI.Package_1.0.0.0_x64.msix
 
 # 安装 Bundle
-Add-AppxPackage -Path artifacts\msix\7zip.WinUI.Fm_1.0.0.0_Test\7zip.WinUI.Fm_1.0.0.0_x64_arm64.msixbundle
+Add-AppxPackage -Path artifacts\msix\7zip.WinUI.Package_1.0.0.0_Test\7zip.WinUI.Package_1.0.0.0_x64_arm64.msixbundle
 
 # 若系统缺少 VCLibs 依赖框架，可附加依赖包（位于产物同级 Dependencies\<arch>\）
 # Add-AppxPackage -Path <msix> -DependencyPath <Microsoft.VCLibs.*.appx>
@@ -151,7 +152,7 @@ Remove-AppxPackage -Package <PackageFullName>
 
 ## 6. 正式发布检查清单
 
-1. 更新 `src\7zip.Package\Package.appxmanifest` 中的 `<Identity Version>`（当前 `1.0.0.0`）。
+1. 更新 `src\7zip.WinUI.Package\Package.appxmanifest` 中的 `<Identity Version>`（当前 `1.0.0.0`）。
 2. 运行全部构建与测试（Debug/Release x64、Release arm64）。
 3. 通过 `msbuild` 项目属性生成并签名 x64、arm64 MSIX 与 `.msixbundle`。
 4. 在干净的 Windows 11 22H2+ 机器上安装验证：启动、文件关联、右键菜单、解压/压缩/哈希/基准、设置持久化。

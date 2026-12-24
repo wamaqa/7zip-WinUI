@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <PropertyGroup Condition="'$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '15.0'">
+    <VisualStudioVersion>15.0</VisualStudioVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|arm64">
+      <Configuration>Debug</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|arm64">
+      <Configuration>Release</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <WapProjPath Condition="'$(WapProjPath)'==''">$(MSBuildExtensionsPath)\Microsoft\DesktopBridge\</WapProjPath>
+    <DebuggerType>NativeOnly</DebuggerType>
+    <BackgroundTaskDebugEngines>NativeOnly</BackgroundTaskDebugEngines>
+    <WinUISDKReferences>false</WinUISDKReferences>
+  </PropertyGroup>
+
+  <Import Project="$(WapProjPath)\Microsoft.DesktopBridge.props" />
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0003}</ProjectGuid>
+    <ProjectName>7zip.WinUI.Package</ProjectName>
+    <RootNamespace>SevenZip.Package</RootNamespace>
+    <TargetPlatformVersion>$(WindowsTargetPlatformVersion)</TargetPlatformVersion>
+    <TargetPlatformMinVersion>$(WindowsTargetPlatformMinVersion)</TargetPlatformMinVersion>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <EntryPointExe>FM\7zFM.exe</EntryPointExe>
+    <NoWarn>$(NoWarn);NU1702</NoWarn>
+  </PropertyGroup>
+
+  <!-- MSIX packaging settings (Windows Application Packaging Project) -->
+  <PropertyGroup Label="Packaging">
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle Condition="'$(AppxBundle)' == ''">Never</AppxBundle>
+    <AppxBundlePlatforms Condition="'$(AppxBundlePlatforms)' == ''">x64|arm64</AppxBundlePlatforms>
+    <UapAppxPackageBuildMode Condition="'$(UapAppxPackageBuildMode)' == ''">SideloadOnly</UapAppxPackageBuildMode>
+    <!-- Keep package-wide resources.pri generation on (required by the Appx packaging
+         pipeline); the apps' own 7zFM.pri/7zG.pri are re-added below because prepackaged
+         *.pri files are dropped from the default payload. -->
+    <AppxPackageDir>$(RepoRoot)artifacts\msix\</AppxPackageDir>
+    <PackageCertificateKeyFile Condition="'$(PackageCertificateKeyFile)' != '' and !$([System.IO.Path]::IsPathRooted('$(PackageCertificateKeyFile)'))">$(RepoRoot)$(PackageCertificateKeyFile)</PackageCertificateKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AppxManifest Include="Package.appxmanifest">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\7zip.ico" />
+    <Content Include="Assets\Square150x150Logo.png" />
+    <Content Include="Assets\Square44x44Logo.png" />
+    <Content Include="Assets\StoreLogo.png" />
+    <Content Include="Assets\Wide310x150Logo.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="$(RepoRoot)THIRD-PARTY-NOTICES.md">
+      <Link>Notices\THIRD-PARTY-NOTICES.md</Link>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="$(RepoRoot)docs\licenses\*.*">
+      <Link>Notices\%(Filename)%(Extension)</Link>
+    </Content>
+  </ItemGroup>
+
+  <!-- Packaging project builds the desktop apps itself and places each app in its own
+       subfolder (FM\ and Gui\) so XBF/PRI resources never collide. -->
+  <Target Name="_BuildSevenZipApps" BeforeTargets="GetPackagingOutputs">
+    <MSBuild Projects="..\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+    <MSBuild Projects="..\7zip.WinUI.Gui\7zip.WinUI.Gui.vcxproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+    <MSBuild Projects="..\7zip.ShellExt\7zip.ShellExt.vcxproj" Targets="Build" Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+  </Target>
+
+  <Target Name="_AddSevenZipAppPayload" BeforeTargets="GetPackagingOutputs" DependsOnTargets="_BuildSevenZipApps">
+    <PropertyGroup>
+      <_SevenZipFmDir>$(MSBuildProjectDirectory)\..\7zip.WinUI.Fm\bin\$(Platform)\$(Configuration)\</_SevenZipFmDir>
+      <_SevenZipGuiDir>$(MSBuildProjectDirectory)\..\7zip.WinUI.Gui\bin\$(Platform)\$(Configuration)\</_SevenZipGuiDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SevenZipFmPayload Include="$(_SevenZipFmDir)**\*.*"
+                           Exclude="$(_SevenZipFmDir)**\*.lib;$(_SevenZipFmDir)**\*.exp;$(_SevenZipFmDir)**\*.pdb;$(_SevenZipFmDir)**\*.ilk;$(_SevenZipFmDir)**\*.iobj;$(_SevenZipFmDir)**\*.ipdb;$(_SevenZipFmDir)*.msix;$(_SevenZipFmDir)*.appxsym;$(_SevenZipFmDir)*.appxrecipe;$(_SevenZipFmDir)**\*.pri" />
+      <_SevenZipGuiPayload Include="$(_SevenZipGuiDir)**\*.*"
+                           Exclude="$(_SevenZipGuiDir)**\*.lib;$(_SevenZipGuiDir)**\*.exp;$(_SevenZipGuiDir)**\*.pdb;$(_SevenZipGuiDir)**\*.ilk;$(_SevenZipGuiDir)**\*.iobj;$(_SevenZipGuiDir)**\*.ipdb;$(_SevenZipGuiDir)*.msix;$(_SevenZipGuiDir)*.appxsym;$(_SevenZipGuiDir)*.appxrecipe;$(_SevenZipGuiDir)**\*.pri" />
+    </ItemGroup>
+    <ItemGroup>
+      <Content Include="@(_SevenZipFmPayload)">
+        <Link>FM\%(_SevenZipFmPayload.RecursiveDir)%(_SevenZipFmPayload.Filename)%(_SevenZipFmPayload.Extension)</Link>
+      </Content>
+      <ContentWithTargetPath Include="@(_SevenZipFmPayload)">
+        <TargetPath>FM\%(_SevenZipFmPayload.RecursiveDir)%(_SevenZipFmPayload.Filename)%(_SevenZipFmPayload.Extension)</TargetPath>
+      </ContentWithTargetPath>
+    </ItemGroup>
+    <ItemGroup>
+      <Content Include="@(_SevenZipGuiPayload)">
+        <Link>Gui\%(_SevenZipGuiPayload.RecursiveDir)%(_SevenZipGuiPayload.Filename)%(_SevenZipGuiPayload.Extension)</Link>
+      </Content>
+      <ContentWithTargetPath Include="@(_SevenZipGuiPayload)">
+        <TargetPath>Gui\%(_SevenZipGuiPayload.RecursiveDir)%(_SevenZipGuiPayload.Filename)%(_SevenZipGuiPayload.Extension)</TargetPath>
+      </ContentWithTargetPath>
+    </ItemGroup>
+    <ItemGroup>
+      <Content Include="..\7zip.ShellExt\bin\$(Platform)\$(Configuration)\7zipShellExt.dll">
+        <Link>FM\7zipShellExt.dll</Link>
+      </Content>
+      <ContentWithTargetPath Include="..\7zip.ShellExt\bin\$(Platform)\$(Configuration)\7zipShellExt.dll">
+        <TargetPath>FM\7zipShellExt.dll</TargetPath>
+      </ContentWithTargetPath>
+    </ItemGroup>
+  </Target>
+
+  <!-- MSIX payload drops *.pri files; re-add each app's own PRI next to its executable. -->
+  <Target Name="_AddSevenZipAppPriPayload" BeforeTargets="_GenerateAppxPackageFile">
+    <ItemGroup>
+      <AppxPackagePayload Include="..\7zip.WinUI.Fm\bin\$(Platform)\$(Configuration)\7zFM.pri">
+        <TargetPath>FM\7zFM.pri</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="..\7zip.WinUI.Gui\bin\$(Platform)\$(Configuration)\7zG.pri">
+        <TargetPath>Gui\7zG.pri</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+  </Target>
+
+  <Import Project="$(WapProjPath)\Microsoft.DesktopBridge.targets" />
+
+</Project>

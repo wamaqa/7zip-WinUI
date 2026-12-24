@@ -20,9 +20,9 @@
 | Windows SDK | 10.0.26100.0（最低目标 10.0.22621.0） |
 | Windows App SDK / WinUI 3 | 2.7.2 |
 | C++/WinRT | 3.0.260818.1 |
-| 包版本 | `src/7zip.Package/Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`） |
+| 包版本 | `src/7zip.WinUI.Package/Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`） |
 | 测试框架 | 自带轻量控制台断言（`Check`/`CheckEq`，无外部依赖） |
-| 打包 | WinUI 3 单项目 MSIX 项目设置（`7zip.WinUI.Fm.vcxproj`，`WindowsPackageType=MSIX`/`EnableMsixTooling`/`GenerateAppxPackageOnBuild`），无打包脚本 |
+| 打包 | 独立的 Windows Application Packaging Project `7zip.WinUI.Package`（`src/7zip.WinUI.Package/7zip.WinUI.Package.wapproj`），无打包脚本 |
 
 ---
 
@@ -120,7 +120,7 @@ src/7zip.WinUI.Gui/            7zG（WinUI 3，见 §7）
 src/7zip.ShellExt/             Shell 扩展（见 §8）
   CommandTable.*               纯逻辑命令表（可单测）
   ExplorerCommand.cpp          COM 实现、IShellItemArray 解析、进程启动
-src/7zip.Package/              Package.appxmanifest 与 Assets
+src/7zip.WinUI.Package/        Windows Application Packaging Project（wapproj）、Package.appxmanifest 与 Assets
 tests/7zip.Core.Tests/         Core + UI 服务测试（195 项断言）
 tests/7zip.ShellExt.Tests/     命令表 + 加载真实 DLL 的 COM 测试（128 项断言）
 ```
@@ -338,17 +338,17 @@ python build\gen_sevenzip_sources.py
 
 详见 [INSTALL.md](INSTALL.md)，开发相关要点：
 
-- 打包方式：由 `7zip.WinUI.Fm.vcxproj` 的 WinUI 3 单项目 MSIX 项目设置完成（`WindowsPackageType=MSIX`、`EnableMsixTooling=true`、`GenerateAppxPackageOnBuild=true`、`AppxManifest=..\7zip.Package\Package.appxmanifest`），**不再使用打包脚本**。项目通过 `ProjectReference` 构建 `7zip.WinUI.Gui` 与 `7zip.ShellExt`，并在 `_AddSevenZipPackagePayload` 目标中把它们连同 `Assets\`、`Notices\` 加入 `AppxPackagePayload`。
-- 修改版本：编辑 `src/7zip.Package/Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`）；`ProcessorArchitecture` 由 MSIX 工具按构建平台自动写入生成的 `AppxManifest.xml`。
-- 资源：直接修改 `src/7zip.Package/Assets`（占位 Logo 与 `7zip.ico` 已提交，无需脚本生成）。
+- 打包方式：由独立的 Windows Application Packaging Project `7zip.WinUI.Package`（`src/7zip.WinUI.Package/7zip.WinUI.Package.wapproj`）完成，**不再使用打包脚本**。`7zip.WinUI.Fm`/`7zip.WinUI.Gui` 保持 `WindowsPackageType=None`（VS 中可直接启动调试）；WAP 通过 `GenerateAppxPackageOnBuild=true`、`EntryPointExe=FM\7zFM.exe`、`AppxManifest=Package.appxmanifest` 等项目设置驱动打包，内部目标 `_BuildSevenZipApps` 构建三个应用工程，`_AddSevenZipAppPayload` 以 `Content/Link` 将 `FM\`、`Gui\` 负载加入包，`_AddSevenZipAppPriPayload` 补回各应用自己的 PRI。
+- 修改版本：编辑 `src/7zip.WinUI.Package/Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`）；`ProcessorArchitecture` 由 WAP 按构建平台自动写入生成的 `AppxManifest.xml`。
+- 资源：直接修改 `src/7zip.WinUI.Package/Assets`（占位 Logo 与 `7zip.ico` 已提交，无需脚本生成）。
 - 打包（构建即打包）：
   ```powershell
   msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=x64 -m
   msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=arm64 -m
-  msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m
+  msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m
   ```
-  产物位于 `artifacts\msix\`：`7zip.WinUI.Fm_<版本>_x64_Test\7zip.WinUI.Fm_<版本>_x64.msix`、`..._arm64_Test\..._arm64.msix`、`7zip.WinUI.Fm_<版本>_Test\7zip.WinUI.Fm_<版本>_x64_arm64.msixbundle`。
-- 包内容：根目录 `7zFM.exe`（主应用）、`Gui\7zG.exe`、`7zipShellExt.dll`、`Assets\*.png|7zip.ico`、`Notices\`（第三方声明与许可证副本）。
+  产物位于 `artifacts\msix\`：`7zip.WinUI.Package_<版本>_x64_Test\7zip.WinUI.Package_<版本>_x64.msix`、`..._arm64_Test\..._arm64.msix`、`7zip.WinUI.Package_<版本>_Test\7zip.WinUI.Package_<版本>_x64_arm64.msixbundle`。
+- 包内容：`FM\7zFM.exe`（主应用）、`FM\7zipShellExt.dll`、`Gui\7zG.exe`、各应用自己的 `*.pri`/XBF、`Assets\*.png|7zip.ico`、`Notices\`（第三方声明与许可证副本），包根另有 `resources.pri`。
 - 签名：通过 MSBuild/项目属性 `-p:PackageCertificateKeyFile=... -p:PackageCertificatePassword=...`（或 `-p:AppxPackageSigningEnabled=true -p:PackageCertificateThumbprint=<SHA1>`、`-p:AppxPackageSigningTimestampServerUrl=...`）；本地开发证书用 PowerShell `New-SelfSignedCertificate` 手动生成并信任，命令见 [INSTALL.md](INSTALL.md)。
 - CI（[.github/workflows/winui-build.yml](../.github/workflows/winui-build.yml)）：`build-x64`（Debug/Release 构建与测试、随构建生成 Debug/Release x64 MSIX）、`build-arm64`（Release arm64 构建与打包）、`bundle`（以 `AppxBundle=Always` 重新构建生成双架构 `.msixbundle`），并在配置对应 secrets 时于构建前设置证书环境变量自动签名；每个 job 检查 `Contrib/7zip` 子模块未被修改。
 

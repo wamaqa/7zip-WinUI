@@ -5,6 +5,7 @@
 #endif
 
 #include <algorithm>
+#include <appmodel.h>
 #include <coroutine>
 #include <cwchar>
 
@@ -189,19 +190,31 @@ namespace
         }
     }
 
+    bool HasPackageIdentity()
+    {
+        UINT32 length = 0;
+        return ::GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
+    }
+
     std::wstring ResolveSettingsFilePath()
     {
         std::wstring directory;
-        try
+        // ApplicationData::Current() throws winrt::hresult_error when the process is
+        // unpackaged; check package identity first so startup does not raise a
+        // first-chance exception in the debugger.
+        if (HasPackageIdentity())
         {
-            const auto localFolder = winrt::Windows::Storage::ApplicationData::Current().LocalFolder();
-            if (localFolder)
+            try
             {
-                directory = ToStd(localFolder.Path());
+                const auto localFolder = winrt::Windows::Storage::ApplicationData::Current().LocalFolder();
+                if (localFolder)
+                {
+                    directory = ToStd(localFolder.Path());
+                }
             }
-        }
-        catch (...)
-        {
+            catch (...)
+            {
+            }
         }
         if (directory.empty())
         {

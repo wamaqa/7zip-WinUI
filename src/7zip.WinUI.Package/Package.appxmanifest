@@ -32,7 +32,7 @@
   </Resources>
 
   <Applications>
-    <Application Id="App7zFM" Executable="$targetnametoken$.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="App7zFM" Executable="FM\7zFM.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="7-Zip File Manager (WinUI)"
         Description="7-Zip file manager, rewritten with WinUI 3"
@@ -73,7 +73,7 @@
             <com:SurrogateServer DisplayName="7-Zip Shell Extension">
               <com:Class
                 Id="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01"
-                Path="7zipShellExt.dll"
+                Path="FM\7zipShellExt.dll"
                 ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>

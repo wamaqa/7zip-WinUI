@@ -35,12 +35,12 @@
     <DefaultLanguage>en-US</DefaultLanguage>
     <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
     <AppContainerApplication>false</AppContainerApplication>
-    <AppxPackage>true</AppxPackage>
+    <AppxPackage>false</AppxPackage>
     <ApplicationType>Windows Store</ApplicationType>
     <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <WindowsPackageType>MSIX</WindowsPackageType>
+    <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <RuntimeIdentifiers>win10-x64;win10-arm64</RuntimeIdentifiers>
   </PropertyGroup>
@@ -54,19 +54,6 @@
     <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
-  <!-- MSIX packaging settings (WinUI 3 single-project MSIX tooling) -->
-  <PropertyGroup Label="Packaging">
-    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
-    <AppxBundle Condition="'$(AppxBundle)' == ''">Never</AppxBundle>
-    <AppxBundlePlatforms Condition="'$(AppxBundlePlatforms)' == ''">x64|arm64</AppxBundlePlatforms>
-    <UapAppxPackageBuildMode Condition="'$(UapAppxPackageBuildMode)' == ''">SideloadOnly</UapAppxPackageBuildMode>
-    <!-- Normalise a repo-relative signing certificate path (e.g. from -p: or an env var). -->
-    <PackageCertificateKeyFile Condition="'$(PackageCertificateKeyFile)' != '' and !$([System.IO.Path]::IsPathRooted('$(PackageCertificateKeyFile)'))">$(RepoRoot)$(PackageCertificateKeyFile)</PackageCertificateKeyFile>
-    <SevenZipGuiOutDir>$(RepoRoot)src\7zip.WinUI.Gui\bin\$(Platform)\$(Configuration)\</SevenZipGuiOutDir>
-  </PropertyGroup>
-  <ItemGroup>
-    <AppxManifest Include="..\7zip.Package\Package.appxmanifest" />
-  </ItemGroup>
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
@@ -141,61 +128,6 @@
     <ProjectReference Include="..\7zip.UI\7zip.UI.vcxproj">
       <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0011}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\7zip.WinUI.Gui\7zip.WinUI.Gui.vcxproj">
-      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0002}</Project>
-      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-    <ProjectReference Include="..\7zip.ShellExt\7zip.ShellExt.vcxproj">
-      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0012}</Project>
-      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <!-- Microsoft.CppCommon.targets forces AppxPackageDir to $(OutDir)AppPackages when OutDir is
-       customised (Directory.Build.props), so redirect package output after that import. -->
-  <PropertyGroup Label="Packaging">
-    <AppxPackageDir>$(RepoRoot)artifacts\msix\</AppxPackageDir>
-    <AppxPackageDirWasSpecified>true</AppxPackageDirWasSpecified>
-    <PlatformSpecificBundleArtifactsListDir>$(IntDir)BundleArtifacts\</PlatformSpecificBundleArtifactsListDir>
-    <PlatformSpecificBundleArtifactsListDirWasSpecified>true</PlatformSpecificBundleArtifactsListDirWasSpecified>
-  </PropertyGroup>
-  <!-- Extra package payload gathered from sibling projects and shared packaging assets.
-       Qualified metadata (%(_Item.Meta)) is used on purpose: unqualified %(Meta) would make
-       MSBuild batch this target over every existing AppxPackagePayload item. -->
-  <Target Name="_AddSevenZipPackagePayload" BeforeTargets="_ComputeAppxPackagePayload">
-    <ItemGroup>
-      <!-- Second WinUI 3 app lives in Gui\ so its XBF resources do not collide with 7zFM's. -->
-      <_SevenZipGuiPayload Include="$(SevenZipGuiOutDir)**\*.*"
-                           Exclude="$(SevenZipGuiOutDir)**\*.lib;$(SevenZipGuiOutDir)**\*.exp;$(SevenZipGuiOutDir)**\*.pdb;$(SevenZipGuiOutDir)**\*.ilk;$(SevenZipGuiOutDir)**\*.iobj;$(SevenZipGuiOutDir)**\*.ipdb" />
-      <_SevenZipAssetsPayload Include="$(RepoRoot)src\7zip.Package\Assets\*.*" />
-      <_SevenZipLicensePayload Include="$(RepoRoot)docs\licenses\*.*" />
-    </ItemGroup>
-    <ItemGroup>
-      <AppxPackagePayload Include="@(_SevenZipGuiPayload)">
-        <TargetPath>Gui\%(_SevenZipGuiPayload.RecursiveDir)%(_SevenZipGuiPayload.Filename)%(_SevenZipGuiPayload.Extension)</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-    <ItemGroup>
-      <AppxPackagePayload Include="$(RepoRoot)src\7zip.ShellExt\bin\$(Platform)\$(Configuration)\7zipShellExt.dll">
-        <TargetPath>7zipShellExt.dll</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-    <ItemGroup>
-      <AppxPackagePayload Include="@(_SevenZipAssetsPayload)">
-        <TargetPath>Assets\%(_SevenZipAssetsPayload.Filename)%(_SevenZipAssetsPayload.Extension)</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-    <ItemGroup>
-      <AppxPackagePayload Include="$(RepoRoot)THIRD-PARTY-NOTICES.md">
-        <TargetPath>Notices\THIRD-PARTY-NOTICES.md</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-    <ItemGroup>
-      <AppxPackagePayload Include="@(_SevenZipLicensePayload)">
-        <TargetPath>Notices\%(_SevenZipLicensePayload.Filename)%(_SevenZipLicensePayload.Extension)</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-  </Target>
 </Project>

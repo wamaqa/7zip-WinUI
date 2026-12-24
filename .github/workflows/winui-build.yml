@@ -79,8 +79,8 @@ jobs:
         with:
           name: 7zip.WinUI-x64-msix
           path: |
-            artifacts/msix/7zip.WinUI.Fm_*_x64_Debug_Test/*.msix
-            artifacts/msix/7zip.WinUI.Fm_*_x64_Test/*.msix
+            artifacts/msix/7zip.WinUI.Package_*_x64_Debug_Test/*.msix
+            artifacts/msix/7zip.WinUI.Package_*_x64_Test/*.msix
           if-no-files-found: error
           retention-days: 7
 
@@ -139,7 +139,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 7zip.WinUI-arm64-Release-msix
-          path: artifacts/msix/7zip.WinUI.Fm_*_arm64_Test/*.msix
+          path: artifacts/msix/7zip.WinUI.Package_*_arm64_Test/*.msix
           if-no-files-found: error
           retention-days: 7
 
@@ -192,12 +192,12 @@ jobs:
         run: msbuild 7zip.WinUI.sln -t:Restore -p:Platform=x64 -v:m
 
       - name: Build MSIX bundle (x64 + arm64)
-        run: msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m -v:m
+        run: msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m -v:m
 
       - name: Upload MSIX bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: 7zip.WinUI-msixbundle
-          path: artifacts/msix/7zip.WinUI.Fm_*_Test/*.msixbundle
+          path: artifacts/msix/7zip.WinUI.Package_*_Test/*.msixbundle
           if-no-files-found: error
           retention-days: 7

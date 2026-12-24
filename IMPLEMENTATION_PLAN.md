@@ -2,7 +2,7 @@
 
 > 仓库结构：本仓库为 WinUI 3 重写项目，**自身代码直接位于仓库根目录**；7-Zip 作为第三方库，通过 git submodule 位于 `Contrib/7zip`（只读引用，不修改）。
 > 技术决策（已确认）：**C++/WinRT** · **7-Zip 源码静态编入 `7zip.Core`** · **MSIX 打包（self-contained）** · **Windows App SDK 2.7.2（最新稳定版）** · **7zFM 与 7zG 一起重写** · **支持 Windows 11 新版右键菜单**
-> 打包方式更新（取代下文中的脚本方案）：MSIX 打包改为由 WinUI 3 项目 `7zip.WinUI.Fm.vcxproj` 的单项目 MSIX 项目设置驱动（`WindowsPackageType=MSIX`、`EnableMsixTooling=true`、`GenerateAppxPackageOnBuild=true`、`AppxBundle`/`AppxBundlePlatforms`、`PackageCertificateKeyFile` 等），`build/package_msix.py`、`build/sign_msix.ps1`、`build/gen_msix_assets.py` 与 `build/create_dev_cert.ps1` 已移除；详见 [README.md](README.md) 与 [docs/INSTALL.md](docs/INSTALL.md)。下文历史阶段记录中的脚本描述仅作存档。
+> 打包方式更新（取代下文中的脚本方案）：MSIX 打包改为由独立的 Windows Application Packaging Project `7zip.WinUI.Package`（`src/7zip.WinUI.Package/7zip.WinUI.Package.wapproj`）驱动，聚合 `7zFM.exe`（`FM\`）、`7zG.exe`（`Gui\`）、`7zipShellExt.dll`、`Assets\` 与 `Notices\`；`build/package_msix.py`、`build/sign_msix.ps1`、`build/gen_msix_assets.py` 与 `build/create_dev_cert.ps1` 已移除；详见 [README.md](README.md) 与 [docs/INSTALL.md](docs/INSTALL.md)。下文历史阶段记录中的脚本描述仅作存档。
 > 状态：**Phase 0 基建已完成**（解决方案、`7zip.Core` 静态编入、`7zip.UI` 共享库、`7zFM`/`7zG` WinUI 3 骨架、`7zipShellExt` COM 骨架、MSIX 打包脚本与 CI）；**Phase 1 只读浏览与解压已实现**：
 > - `7zip.Core/Bridge`：`ListArchive`（多格式/密码回调）、`ExtractArchive`（解压/测试、覆盖确认、密码、取消、进度、按条目过滤、`e` 平铺模式）、`ListDirectory`/`GetDrives`、7zG 兼容命令行解析 `ParseCommandLine`/`SplitCommandLine`；静态注册单元由 `Generated/SevenZipRegistrations.cpp` 统一拉入，解决静态库丢弃注册对象的问题。
 > - `tests/7zip.Core.Tests`：76 项断言覆盖归档列表/解压/覆盖/取消/测试/平铺/目录枚举/命令行解析。
