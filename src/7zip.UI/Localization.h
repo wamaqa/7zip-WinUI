@@ -1,0 +1,138 @@
+#pragma once
+
+#include <string>
+
+#include "Settings.h"
+
+namespace SevenZip::UI
+{
+    enum class UiLanguage
+    {
+        English = 0,
+        Chinese,
+    };
+
+    UiLanguage GetSystemUiLanguage();
+    UiLanguage ResolveUiLanguage(LanguageMode mode);
+
+    enum class UiString
+    {
+        TooltipBack = 0,
+        TooltipForward,
+        TooltipUp,
+        TooltipRefresh,
+        TooltipExtract,
+        TooltipTest,
+        TooltipAdd,
+        TooltipAbout,
+        TooltipSettings,
+        PlaceholderPath,
+        PlaceholderDrives,
+        PlaceholderFilter,
+        ButtonExtract,
+        ButtonTest,
+        ButtonAdd,
+        HeaderName,
+        HeaderSize,
+        HeaderModified,
+        HeaderAttributes,
+        HeaderCRC,
+        MenuOpen,
+        MenuExtractToFolder,
+        MenuExtractHere,
+        MenuExtractToSubfolder,
+        MenuTestArchive,
+        MenuAddToArchive,
+        MenuRename,
+        MenuDelete,
+        MenuCopy,
+        MenuCut,
+        MenuPaste,
+        MenuCopyPath,
+        MenuProperties,
+        StatusReady,
+        ButtonClose,
+        ButtonOpenFolder,
+        ButtonCancel,
+        ButtonOk,
+        ButtonYes,
+        ButtonYesToAll,
+        ButtonAutoRename,
+        ButtonNoToAll,
+        ButtonNo,
+        TitleExtracting,
+        TitleTesting,
+        TitlePasswordRequired,
+        MessageEnterPassword,
+        MessageWrongPassword,
+        PasswordPlaceholder,
+        PasswordConfirmPlaceholder,
+        TitleConfirmReplace,
+        TitleProperties,
+        TitleRename,
+        HintEnterNewName,
+        TitleAddToArchive,
+        ItemSelected,
+        ItemsSelected,
+        LabelArchiveName,
+        PlaceholderArchiveName,
+        LabelArchiveFormat,
+        LabelCompressionLevel,
+        LabelMethod,
+        LabelDictionarySize,
+        LabelWordSize,
+        LabelThreads,
+        LabelVolumeSize,
+        PlaceholderAuto,
+        PlaceholderSingleFile,
+        LabelSolidBlock,
+        LabelEncryptWithPassword,
+        LabelEncryptHeaders,
+        LabelZipAes,
+        LabelAdvancedParams,
+        PlaceholderAdvancedParams,
+        MethodDefault,
+        LevelStore,
+        LevelFastest,
+        LevelFast,
+        LevelNormal,
+        LevelMaximum,
+        LevelUltra,
+        ThreadsAuto,
+        TitleSettings,
+        LabelTheme,
+        ThemeSystem,
+        ThemeLight,
+        ThemeDark,
+        LabelLanguage,
+        LanguageSystem,
+        LanguageEnglish,
+        LanguageChinese,
+        LabelShowHiddenFiles,
+        LabelDefaultCompressFormat,
+        LabelDefaultCompressLevel,
+        LabelDefaultHashMethods,
+        PlaceholderHashMethods,
+        TitleHashing,
+        TitleBenchmark,
+        SubtitleBenchmark,
+        SubtitleExtractingArchive,
+        SubtitleTestingArchive,
+        SubtitleHashing,
+        ButtonOpenFolderGui,
+        AboutTitle,
+        AboutSubtitle,
+        AboutDescription,
+        AboutLicense,
+        StatusCompleted,
+        StatusFailed,
+        StatusCanceled,
+    };
+
+    std::wstring GetUiString(UiString id, UiLanguage language);
+
+    inline std::wstring GetUiString(UiString id, LanguageMode mode)
+    {
+        return GetUiString(id, ResolveUiLanguage(mode));
+    }
+}

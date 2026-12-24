@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="NuGet">
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <NuGetTargetMoniker>native,Version=v0.0</NuGetTargetMoniker>
+    <NuGetTargetPlatformIdentifier>Windows</NuGetTargetPlatformIdentifier>
+    <NuGetTargetPlatformVersion>$(WindowsTargetPlatformVersion)</NuGetTargetPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|arm64">
+      <Configuration>Debug</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|arm64">
+      <Configuration>Release</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0001}</ProjectGuid>
+    <ProjectName>7zip.WinUI.Fm</ProjectName>
+    <RootNamespace>SevenZip.Fm</RootNamespace>
+    <TargetName>7zFM</TargetName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>true</AppxPackage>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <RuntimeIdentifiers>win10-x64;win10-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <!-- MSIX packaging settings (WinUI 3 single-project MSIX tooling) -->
+  <PropertyGroup Label="Packaging">
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle Condition="'$(AppxBundle)' == ''">Never</AppxBundle>
+    <AppxBundlePlatforms Condition="'$(AppxBundlePlatforms)' == ''">x64|arm64</AppxBundlePlatforms>
+    <UapAppxPackageBuildMode Condition="'$(UapAppxPackageBuildMode)' == ''">SideloadOnly</UapAppxPackageBuildMode>
+    <!-- Normalise a repo-relative signing certificate path (e.g. from -p: or an env var). -->
+    <PackageCertificateKeyFile Condition="'$(PackageCertificateKeyFile)' != '' and !$([System.IO.Path]::IsPathRooted('$(PackageCertificateKeyFile)'))">$(RepoRoot)$(PackageCertificateKeyFile)</PackageCertificateKeyFile>
+    <SevenZipGuiOutDir>$(RepoRoot)src\7zip.WinUI.Gui\bin\$(Platform)\$(Configuration)\</SevenZipGuiOutDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <AppxManifest Include="..\7zip.Package\Package.appxmanifest" />
+  </ItemGroup>
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalOptions>%(AdditionalOptions) /utf-8 /bigobj</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(RepoRoot)src\7zip.UI;$(RepoRoot)src\7zip.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <GenerateWindowsMetadata>false</GenerateWindowsMetadata>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="FileItem.h" />
+    <ClInclude Include="App.xaml.h">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MainWindow.xaml.h">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="MainWindow.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="FileItem.cpp" />
+    <ClCompile Include="App.xaml.cpp">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="Project.idl" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="$(WindowsAppSdkVersion)" />
+    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="$(CppWinRTVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\7zip.UI\7zip.UI.vcxproj">
+      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0011}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\7zip.WinUI.Gui\7zip.WinUI.Gui.vcxproj">
+      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0002}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\7zip.ShellExt\7zip.ShellExt.vcxproj">
+      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Microsoft.CppCommon.targets forces AppxPackageDir to $(OutDir)AppPackages when OutDir is
+       customised (Directory.Build.props), so redirect package output after that import. -->
+  <PropertyGroup Label="Packaging">
+    <AppxPackageDir>$(RepoRoot)artifacts\msix\</AppxPackageDir>
+    <AppxPackageDirWasSpecified>true</AppxPackageDirWasSpecified>
+    <PlatformSpecificBundleArtifactsListDir>$(IntDir)BundleArtifacts\</PlatformSpecificBundleArtifactsListDir>
+    <PlatformSpecificBundleArtifactsListDirWasSpecified>true</PlatformSpecificBundleArtifactsListDirWasSpecified>
+  </PropertyGroup>
+  <!-- Extra package payload gathered from sibling projects and shared packaging assets.
+       Qualified metadata (%(_Item.Meta)) is used on purpose: unqualified %(Meta) would make
+       MSBuild batch this target over every existing AppxPackagePayload item. -->
+  <Target Name="_AddSevenZipPackagePayload" BeforeTargets="_ComputeAppxPackagePayload">
+    <ItemGroup>
+      <!-- Second WinUI 3 app lives in Gui\ so its XBF resources do not collide with 7zFM's. -->
+      <_SevenZipGuiPayload Include="$(SevenZipGuiOutDir)**\*.*"
+                           Exclude="$(SevenZipGuiOutDir)**\*.lib;$(SevenZipGuiOutDir)**\*.exp;$(SevenZipGuiOutDir)**\*.pdb;$(SevenZipGuiOutDir)**\*.ilk;$(SevenZipGuiOutDir)**\*.iobj;$(SevenZipGuiOutDir)**\*.ipdb" />
+      <_SevenZipAssetsPayload Include="$(RepoRoot)src\7zip.Package\Assets\*.*" />
+      <_SevenZipLicensePayload Include="$(RepoRoot)docs\licenses\*.*" />
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="@(_SevenZipGuiPayload)">
+        <TargetPath>Gui\%(_SevenZipGuiPayload.RecursiveDir)%(_SevenZipGuiPayload.Filename)%(_SevenZipGuiPayload.Extension)</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="$(RepoRoot)src\7zip.ShellExt\bin\$(Platform)\$(Configuration)\7zipShellExt.dll">
+        <TargetPath>7zipShellExt.dll</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="@(_SevenZipAssetsPayload)">
+        <TargetPath>Assets\%(_SevenZipAssetsPayload.Filename)%(_SevenZipAssetsPayload.Extension)</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="$(RepoRoot)THIRD-PARTY-NOTICES.md">
+        <TargetPath>Notices\THIRD-PARTY-NOTICES.md</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+    <ItemGroup>
+      <AppxPackagePayload Include="@(_SevenZipLicensePayload)">
+        <TargetPath>Notices\%(_SevenZipLicensePayload.Filename)%(_SevenZipLicensePayload.Extension)</TargetPath>
+      </AppxPackagePayload>
+    </ItemGroup>
+  </Target>
+</Project>

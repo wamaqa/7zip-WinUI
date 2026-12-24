@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|arm64">
+      <Configuration>Debug</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|arm64">
+      <Configuration>Release</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0011}</ProjectGuid>
+    <ProjectName>7zip.UI</ProjectName>
+    <RootNamespace>SevenZip.UI</RootNamespace>
+    <TargetName>7zip.UI</TargetName>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(RepoRoot)src\7zip.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>%(AdditionalOptions) /utf-8</AdditionalOptions>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="AppInfo.h" />
+    <ClInclude Include="CompressSettings.h" />
+    <ClInclude Include="ExtractService.h" />
+    <ClInclude Include="Formatting.h" />
+    <ClInclude Include="Localization.h" />
+    <ClInclude Include="NavigationHistory.h" />
+    <ClInclude Include="PathUtil.h" />
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="TaskbarProgress.h" />
+    <ClInclude Include="UpdateService.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="AppInfo.cpp" />
+    <ClCompile Include="CompressSettings.cpp" />
+    <ClCompile Include="ExtractService.cpp" />
+    <ClCompile Include="Formatting.cpp" />
+    <ClCompile Include="Localization.cpp" />
+    <ClCompile Include="PathUtil.cpp" />
+    <ClCompile Include="Settings.cpp" />
+    <ClCompile Include="TaskbarProgress.cpp" />
+    <ClCompile Include="UpdateService.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\7zip.Core\7zip.Core.vcxproj">
+      <Project>{7B3F3C1E-6D8E-4A66-9A4E-0F2D4B1A0010}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

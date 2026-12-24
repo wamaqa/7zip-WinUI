@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup>
+    <!-- Repository layout -->
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <SevenZipRoot Condition="'$(SevenZipRoot)' == ''">$(RepoRoot)Contrib\7zip\</SevenZipRoot>
+
+    <!-- Common toolchain settings (VS 2022/2026 C++ desktop toolset) -->
+    <!-- VS 2026 (MSBuild 18) ships v145 tools; VS 2022 (MSBuild 17) ships v143. -->
+    <PlatformToolset Condition="'$(PlatformToolset)' == '' and '$(VisualStudioVersion)' != '' and $([MSBuild]::VersionGreaterThanOrEquals('$(VisualStudioVersion)', '18.0'))">v145</PlatformToolset>
+    <PlatformToolset Condition="'$(PlatformToolset)' == ''">v143</PlatformToolset>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)' == ''">10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion Condition="'$(WindowsTargetPlatformMinVersion)' == ''">10.0.22621.0</WindowsTargetPlatformMinVersion>
+
+    <!-- Package version lives in src/7zip.Package/Package.appxmanifest (Identity Version);
+         the WinUI 3 MSIX tooling syncs ProcessorArchitecture from the build platform. -->
+
+    <!-- Windows App SDK versions (latest stable as of 2026-12-24) -->
+    <WindowsAppSdkVersion Condition="'$(WindowsAppSdkVersion)' == ''">2.7.2</WindowsAppSdkVersion>
+    <CppWinRTVersion Condition="'$(CppWinRTVersion)' == ''">3.0.260818.1</CppWinRTVersion>
+
+    <!-- Keep all intermediate/build outputs inside each project directory -->
+    <OutDir Condition="'$(OutDir)' == ''">$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir Condition="'$(IntDir)' == ''">$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\</IntDir>
+
+    <LanguageStandard Condition="'$(LanguageStandard)' == ''">stdcpp20</LanguageStandard>
+    <CharacterSet>Unicode</CharacterSet>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+
+  <Target Name="ValidateSevenZipSubmodule" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(SevenZipRoot)CPP\7zip\7zip.mak')"
+           Text="7-Zip submodule not found at '$(SevenZipRoot)'. Run: git submodule update --init --recursive" />
+  </Target>
+</Project>

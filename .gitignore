@@ -1,0 +1,16 @@
+# Build outputs
+bin/
+obj/
+Generated Files/
+artifacts/
+*.user
+*.suo
+.vs/
+
+# Python
+__pycache__/
+*.pyc
+
+# IDE extension runtime hooks (auto-generated, not part of the repo)
+.github/modernize/
+build/.github/

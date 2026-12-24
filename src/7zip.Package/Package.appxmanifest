@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10/4"
+  IgnorableNamespaces="uap uap3 rescap desktop4 desktop5 com">
+
+  <Identity
+    Name="SevenZipWinUI"
+    Publisher="CN=SevenZipWinUI"
+    Version="1.0.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>7-Zip (WinUI)</DisplayName>
+    <PublisherDisplayName>SevenZip WinUI</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="zh-cn" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App7zFM" Executable="$targetnametoken$.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="7-Zip File Manager (WinUI)"
+        Description="7-Zip file manager, rewritten with WinUI 3"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="7zFM.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+
+        <!-- File type associations (declarative; no registry writes) -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="sevenzip.archives">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.7z</uap:FileType>
+              <uap:FileType>.zip</uap:FileType>
+              <uap:FileType>.rar</uap:FileType>
+              <uap:FileType>.tar</uap:FileType>
+              <uap:FileType>.gz</uap:FileType>
+              <uap:FileType>.bz2</uap:FileType>
+              <uap:FileType>.xz</uap:FileType>
+              <uap:FileType>.zst</uap:FileType>
+              <uap:FileType>.cab</uap:FileType>
+              <uap:FileType>.iso</uap:FileType>
+              <uap:FileType>.wim</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+
+        <!-- Windows 11 modern context menu: in-proc COM server hosted via SurrogateServer -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="7-Zip Shell Extension">
+              <com:Class
+                Id="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01"
+                Path="7zipShellExt.dll"
+                ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+
+        <!-- Declarative registration for Explorer's Windows 11 context menu.
+             "*" covers all files (including archives), "Directory" covers folders;
+             common archive extensions are listed explicitly as well. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".7z">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".zip">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".rar">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".tar">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".gz">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".bz2">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".xz">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type=".001">
+              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+
+    <Application Id="App7zG" Executable="Gui\7zG.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="7-Zip GUI Host (WinUI)"
+        Description="7-Zip GUI dialogs and progress host, rewritten with WinUI 3"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="7zG.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

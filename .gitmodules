@@ -1,0 +1,3 @@
+[submodule "Contrib/7zip"]
+	path = Contrib/7zip
+	url = https://github.com/wamaqa/7zip

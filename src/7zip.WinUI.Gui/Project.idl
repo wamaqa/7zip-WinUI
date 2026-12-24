@@ -1,0 +1,9 @@
+// Runtime classes exposed from C++/WinRT code-behind for 7zFM.
+namespace SevenZip.Gui
+{
+    [default_interface]
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+    }
+}

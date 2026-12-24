@@ -1,0 +1,203 @@
+name: "WinUI Build"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-x64:
+    name: Windows x64 (Debug + Release)
+    runs-on: windows-latest
+    env:
+      MSIX_SIGN_PFX_BASE64: ${{ secrets.MSIX_SIGN_PFX_BASE64 }}
+      MSIX_SIGN_PASSWORD: ${{ secrets.MSIX_SIGN_PASSWORD }}
+      MSIX_TIMESTAMP_URL: ${{ secrets.MSIX_TIMESTAMP_URL }}
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Verify third-party submodule is unmodified
+        shell: pwsh
+        run: |
+          $status = git -C Contrib/7zip status --porcelain
+          if ($LASTEXITCODE -ne 0 -or $status) {
+            throw "Contrib/7zip submodule is missing or modified: $status"
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts\certs | Out-Null
+          if ([string]::IsNullOrWhiteSpace($env:MSIX_SIGN_PFX_BASE64)) {
+            Write-Host "No signing certificate configured; producing unsigned packages."
+            exit 0
+          }
+          $pfx = Join-Path (Resolve-Path artifacts\certs) "sign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_SIGN_PFX_BASE64))
+          "PackageCertificateKeyFile=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PackageCertificatePassword=$env:MSIX_SIGN_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (-not [string]::IsNullOrWhiteSpace($env:MSIX_TIMESTAMP_URL)) {
+            "AppxPackageSigningTimestampServerUrl=$env:MSIX_TIMESTAMP_URL" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+
+      - name: Restore solution (x64)
+        run: msbuild 7zip.WinUI.sln -t:Restore -p:Platform=x64 -v:m
+
+      - name: Build Debug x64
+        run: msbuild 7zip.WinUI.sln -p:Configuration=Debug -p:Platform=x64 -m -v:m
+
+      - name: Run Core tests (Debug)
+        run: .\tests\7zip.Core.Tests\bin\x64\Debug\7zip.Core.Tests.exe
+
+      - name: Run ShellExt tests (Debug)
+        run: .\tests\7zip.ShellExt.Tests\bin\x64\Debug\7zip.ShellExt.Tests.exe
+
+      - name: Build Release x64
+        run: msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=x64 -m -v:m
+
+      - name: Run Core tests (Release)
+        run: .\tests\7zip.Core.Tests\bin\x64\Release\7zip.Core.Tests.exe
+
+      - name: Run ShellExt tests (Release)
+        run: .\tests\7zip.ShellExt.Tests\bin\x64\Release\7zip.ShellExt.Tests.exe
+
+      - name: Upload x64 MSIX artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7zip.WinUI-x64-msix
+          path: |
+            artifacts/msix/7zip.WinUI.Fm_*_x64_Debug_Test/*.msix
+            artifacts/msix/7zip.WinUI.Fm_*_x64_Test/*.msix
+          if-no-files-found: error
+          retention-days: 7
+
+  build-arm64:
+    name: Windows arm64 (Release)
+    runs-on: windows-latest
+    env:
+      MSIX_SIGN_PFX_BASE64: ${{ secrets.MSIX_SIGN_PFX_BASE64 }}
+      MSIX_SIGN_PASSWORD: ${{ secrets.MSIX_SIGN_PASSWORD }}
+      MSIX_TIMESTAMP_URL: ${{ secrets.MSIX_TIMESTAMP_URL }}
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Verify third-party submodule is unmodified
+        shell: pwsh
+        run: |
+          $status = git -C Contrib/7zip status --porcelain
+          if ($LASTEXITCODE -ne 0 -or $status) {
+            throw "Contrib/7zip submodule is missing or modified: $status"
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts\certs | Out-Null
+          if ([string]::IsNullOrWhiteSpace($env:MSIX_SIGN_PFX_BASE64)) {
+            Write-Host "No signing certificate configured; producing unsigned packages."
+            exit 0
+          }
+          $pfx = Join-Path (Resolve-Path artifacts\certs) "sign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_SIGN_PFX_BASE64))
+          "PackageCertificateKeyFile=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PackageCertificatePassword=$env:MSIX_SIGN_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (-not [string]::IsNullOrWhiteSpace($env:MSIX_TIMESTAMP_URL)) {
+            "AppxPackageSigningTimestampServerUrl=$env:MSIX_TIMESTAMP_URL" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+
+      - name: Restore solution (arm64)
+        run: msbuild 7zip.WinUI.sln -t:Restore -p:Configuration=Release -p:Platform=arm64 -v:m
+
+      - name: Build Release arm64
+        run: msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=arm64 -m -v:m
+
+      - name: Upload arm64 MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7zip.WinUI-arm64-Release-msix
+          path: artifacts/msix/7zip.WinUI.Fm_*_arm64_Test/*.msix
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle:
+    name: MSIX bundle (x64 + arm64)
+    runs-on: windows-latest
+    env:
+      MSIX_SIGN_PFX_BASE64: ${{ secrets.MSIX_SIGN_PFX_BASE64 }}
+      MSIX_SIGN_PASSWORD: ${{ secrets.MSIX_SIGN_PASSWORD }}
+      MSIX_TIMESTAMP_URL: ${{ secrets.MSIX_TIMESTAMP_URL }}
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Verify third-party submodule is unmodified
+        shell: pwsh
+        run: |
+          $status = git -C Contrib/7zip status --porcelain
+          if ($LASTEXITCODE -ne 0 -or $status) {
+            throw "Contrib/7zip submodule is missing or modified: $status"
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts\certs | Out-Null
+          if ([string]::IsNullOrWhiteSpace($env:MSIX_SIGN_PFX_BASE64)) {
+            Write-Host "No signing certificate configured; producing unsigned bundle."
+            exit 0
+          }
+          $pfx = Join-Path (Resolve-Path artifacts\certs) "sign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_SIGN_PFX_BASE64))
+          "PackageCertificateKeyFile=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PackageCertificatePassword=$env:MSIX_SIGN_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if (-not [string]::IsNullOrWhiteSpace($env:MSIX_TIMESTAMP_URL)) {
+            "AppxPackageSigningTimestampServerUrl=$env:MSIX_TIMESTAMP_URL" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+
+      - name: Restore solution (x64)
+        run: msbuild 7zip.WinUI.sln -t:Restore -p:Platform=x64 -v:m
+
+      - name: Build MSIX bundle (x64 + arm64)
+        run: msbuild src\7zip.WinUI.Fm\7zip.WinUI.Fm.vcxproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m -v:m
+
+      - name: Upload MSIX bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7zip.WinUI-msixbundle
+          path: artifacts/msix/7zip.WinUI.Fm_*_Test/*.msixbundle
+          if-no-files-found: error
+          retention-days: 7

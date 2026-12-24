@@ -1,0 +1,32 @@
+// Runtime classes exposed from C++/WinRT code-behind for 7zFM.
+namespace SevenZip.Fm
+{
+    [default_interface]
+    runtimeclass MainWindow : Microsoft.UI.Xaml.Window
+    {
+        MainWindow();
+    }
+
+    // Row shown in the 7zFM file list (local directory entry or archive entry).
+    [default_interface]
+    runtimeclass FileItem
+    {
+        FileItem();
+
+        String Name{ get; };
+        String FullPath{ get; };
+        String SizeText{ get; };
+        String ModifiedText{ get; };
+        String AttributesText{ get; };
+        String CrcText{ get; };
+        String MethodText{ get; };
+        String IconGlyph{ get; };
+        Boolean IsDirectory{ get; };
+        Boolean IsReparsePoint{ get; };
+        Boolean IsEncrypted{ get; };
+        Boolean HasCrc{ get; };
+        UInt32 Crc{ get; };
+        UInt64 Size{ get; };
+        UInt64 Modified{ get; };
+    }
+}
