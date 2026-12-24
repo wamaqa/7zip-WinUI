@@ -50,9 +50,10 @@
     <AppxBundle Condition="'$(AppxBundle)' == ''">Never</AppxBundle>
     <AppxBundlePlatforms Condition="'$(AppxBundlePlatforms)' == ''">x64|arm64</AppxBundlePlatforms>
     <UapAppxPackageBuildMode Condition="'$(UapAppxPackageBuildMode)' == ''">SideloadOnly</UapAppxPackageBuildMode>
-    <!-- Keep package-wide resources.pri generation on (required by the Appx packaging
-         pipeline); the apps' own 7zFM.pri/7zG.pri are re-added below because prepackaged
-         *.pri files are dropped from the default payload. -->
+    <!-- The Appx packaging pipeline indexes all payload files into a package-wide
+         resources.pri, but the WinUI 3 apps resolve their own 7zFM.pri/7zG.pri relative to
+         FM\ and Gui\; a root resources.pri conflicts with them at XAML startup and is
+         dropped from the payload by _DropSevenZipPackagePri below. -->
     <AppxPackageDir>$(RepoRoot)artifacts\msix\</AppxPackageDir>
     <PackageCertificateKeyFile Condition="'$(PackageCertificateKeyFile)' != '' and !$([System.IO.Path]::IsPathRooted('$(PackageCertificateKeyFile)'))">$(RepoRoot)$(PackageCertificateKeyFile)</PackageCertificateKeyFile>
   </PropertyGroup>
@@ -137,6 +138,14 @@
       <AppxPackagePayload Include="..\7zip.WinUI.Gui\bin\$(Platform)\$(Configuration)\7zG.pri">
         <TargetPath>Gui\7zG.pri</TargetPath>
       </AppxPackagePayload>
+    </ItemGroup>
+  </Target>
+
+  <!-- Drop the packaging pipeline's root resources.pri; it conflicts with the app-local
+       PRI/XBF resources under FM\ and Gui\ and makes XAML fail at startup in the package. -->
+  <Target Name="_DropSevenZipPackagePri" BeforeTargets="_GenerateAppxPackageRecipeFile;_GenerateAppxPackageFile">
+    <ItemGroup>
+      <AppxPackagePayload Remove="@(AppxPackagePayload)" Condition="'%(Filename)%(Extension)' == 'resources.pri'" />
     </ItemGroup>
   </Target>
 

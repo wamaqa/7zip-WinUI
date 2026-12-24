@@ -31,7 +31,7 @@ msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Relea
   - Bundle：`7zip.WinUI.Package_<版本>_Test\7zip.WinUI.Package_<版本>_x64_arm64.msixbundle`（可能附带语言资源包 `*_language-*.msix`）
   - 同目录下的 `Add-AppDevPackage.ps1`/`Install.ps1` 为 MSIX 工具自动生成的开发安装脚本。WAP 生成的清单只声明 `Windows.Desktop` 目标设备族，本包为 self-contained（不依赖 Windows App SDK 框架包）。
 - 包版本唯一来源是 `src\7zip.WinUI.Package\Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`），修改版本直接改清单。
-- `ProcessorArchitecture` 无需手改：WAP 按构建平台（`x64`/`arm64`）生成最终 `AppxManifest.xml`；两个应用各自保留自己的 `7zFM.pri`/`7zG.pri` 与 XBF 资源，包根另生成 `resources.pri`。
+- `ProcessorArchitecture` 无需手改：WAP 按构建平台（`x64`/`arm64`）生成最终 `AppxManifest.xml`；两个应用各自保留自己的 `7zFM.pri`/`7zG.pri` 与 XBF 资源（打包时会丢弃 WAP 生成的包根 `resources.pri`，避免与各应用 PRI 冲突导致 XAML 启动失败）。
 - `AppxBundle=Never`（默认）时只生成当前平台单包；传 `-p:AppxBundle=Always` 时按 `AppxBundlePlatforms`（默认 `x64|arm64`）同时构建并打包两个架构。命令行覆盖带 `|`/`;` 的属性值时需注意 PowerShell 引号，一般直接使用项目默认值即可。
 - 需要跳过打包的快速迭代可传 `-p:GenerateAppxPackageOnBuild=false`。
 

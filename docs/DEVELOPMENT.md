@@ -348,7 +348,7 @@ python build\gen_sevenzip_sources.py
   msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Release -p:Platform=x64 -p:AppxBundle=Always -m
   ```
   产物位于 `artifacts\msix\`：`7zip.WinUI.Package_<版本>_x64_Test\7zip.WinUI.Package_<版本>_x64.msix`、`..._arm64_Test\..._arm64.msix`、`7zip.WinUI.Package_<版本>_Test\7zip.WinUI.Package_<版本>_x64_arm64.msixbundle`。
-- 包内容：`FM\7zFM.exe`（主应用）、`FM\7zipShellExt.dll`、`Gui\7zG.exe`、各应用自己的 `*.pri`/XBF、`Assets\*.png|7zip.ico`、`Notices\`（第三方声明与许可证副本），包根另有 `resources.pri`。
+- 包内容：`FM\7zFM.exe`（主应用）、`FM\7zipShellExt.dll`、`Gui\7zG.exe`、各应用自己的 `*.pri`/XBF、`Assets\*.png|7zip.ico`、`Notices\`（第三方声明与许可证副本）；WAP 生成的包根 `resources.pri` 由 `_DropSevenZipPackagePri` 丢弃（与各应用 PRI 冲突会导致 XAML 启动崩溃）。
 - 签名：通过 MSBuild/项目属性 `-p:PackageCertificateKeyFile=... -p:PackageCertificatePassword=...`（或 `-p:AppxPackageSigningEnabled=true -p:PackageCertificateThumbprint=<SHA1>`、`-p:AppxPackageSigningTimestampServerUrl=...`）；本地开发证书用 PowerShell `New-SelfSignedCertificate` 手动生成并信任，命令见 [INSTALL.md](INSTALL.md)。
 - CI（[.github/workflows/winui-build.yml](../.github/workflows/winui-build.yml)）：`build-x64`（Debug/Release 构建与测试、随构建生成 Debug/Release x64 MSIX）、`build-arm64`（Release arm64 构建与打包）、`bundle`（以 `AppxBundle=Always` 重新构建生成双架构 `.msixbundle`），并在配置对应 secrets 时于构建前设置证书环境变量自动签名；每个 job 检查 `Contrib/7zip` 子模块未被修改。
 
