@@ -247,10 +247,11 @@ namespace winrt::SevenZip::Gui::implementation
             if (alive->load())
             {
                 ResizeProgressWindow();
+                CenterWindowOnScreen();
             }
         });
 
-        TitleText().Text(L"7-Zip");
+        TitleText().Text(L"7zip-WinUI");
         RunFromCommandLine();
     }
 
@@ -474,9 +475,9 @@ namespace winrt::SevenZip::Gui::implementation
         m_active = false;
         StopProgressClock();
         m_taskbar.Clear();
-        if (ToStd(Title()) != L"7-Zip")
+        if (ToStd(Title()) != L"7zip-WinUI")
         {
-            Title(H(L"7-Zip"));
+            Title(H(L"7zip-WinUI"));
         }
         SubtitleText().Text(H(L"Exit code " + std::to_wstring(exitCode)));
         ArchiveText().Text(L"");
@@ -565,7 +566,7 @@ namespace winrt::SevenZip::Gui::implementation
         MessageText().Visibility(Visibility::Collapsed);
         m_messages.clear();
 
-        TitleText().Text(L"7-Zip");
+        TitleText().Text(L"7zip-WinUI");
         SubtitleText().Text(H(subtitle));
         ArchiveText().Text(H(archivePath));
         ProgressBar().Visibility(Visibility::Visible);
@@ -687,7 +688,7 @@ namespace winrt::SevenZip::Gui::implementation
         {
             title += m_operationTitle + L" - ";
         }
-        title += L"7-Zip";
+        title += L"7zip-WinUI";
         if (ToStd(Title()) != title)
         {
             Title(H(title));
@@ -816,6 +817,28 @@ namespace winrt::SevenZip::Gui::implementation
         }
     }
 
+    void MainWindow::CenterWindowOnScreen()
+    {
+        try
+        {
+            const auto appWindow = this->AppWindow();
+            const auto displayArea = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(
+                appWindow.Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Primary);
+            if (!displayArea)
+            {
+                return;
+            }
+            const auto workArea = displayArea.WorkArea();
+            const auto size = appWindow.Size();
+            const std::int32_t x = workArea.X + (workArea.Width - size.Width) / 2;
+            const std::int32_t y = workArea.Y + (workArea.Height - size.Height) / 2;
+            appWindow.Move(winrt::Windows::Graphics::PointInt32{ x, y });
+        }
+        catch (...)
+        {
+        }
+    }
+
     void MainWindow::StartUpdateOperation(Core::UpdateRequest request)
     {
         m_active = true;
@@ -922,7 +945,7 @@ namespace winrt::SevenZip::Gui::implementation
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
-        Title(H(L"7-Zip"));
+        Title(H(L"7zip-WinUI"));
 
         if (result.ok)
         {
@@ -1019,7 +1042,7 @@ namespace winrt::SevenZip::Gui::implementation
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
-        Title(H(L"7-Zip"));
+        Title(H(L"7zip-WinUI"));
 
         if (result.ok)
         {
@@ -1111,7 +1134,7 @@ namespace winrt::SevenZip::Gui::implementation
         OutputScroll().Visibility(Visibility::Collapsed);
         m_messages.clear();
 
-        TitleText().Text(L"7-Zip");
+        TitleText().Text(L"7zip-WinUI");
         SubtitleText().Text(H(subtitle));
         ArchiveText().Text(H(summary));
         ProgressBar().Visibility(Visibility::Visible);
@@ -1284,7 +1307,7 @@ namespace winrt::SevenZip::Gui::implementation
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
-        Title(H(L"7-Zip"));
+        Title(H(L"7zip-WinUI"));
 
         if (result.ok)
         {
@@ -1426,7 +1449,7 @@ namespace winrt::SevenZip::Gui::implementation
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
-        Title(H(L"7-Zip"));
+        Title(H(L"7zip-WinUI"));
 
         if (result.ok)
         {
@@ -1773,6 +1796,303 @@ namespace winrt::SevenZip::Gui::implementation
 
     // ---- -ad dialogs: Add to archive / Extract files... ----
 
+    void MainWindow::RefreshAddDialogHistoryUi()
+    {
+        const bool wasUpdating = m_addDialogUpdating;
+        m_addDialogUpdating = true;
+        AddDialogHistoryCombo().Items().Clear();
+        for (const auto& entry : m_settings.archiveHistory)
+        {
+            AddDialogHistoryCombo().Items().Append(winrt::box_value(H(entry)));
+        }
+        AddDialogHistoryCombo().SelectedIndex(-1);
+        m_addDialogUpdating = wasUpdating;
+    }
+
+    void MainWindow::RefreshAddDialogEncryptionUi(const UI::CompressFormatInfo& format, bool resetSelection)
+    {
+        std::wstring previous;
+        if (!resetSelection)
+        {
+            const int idx = AddDialogEncryptAlgoCombo().SelectedIndex();
+            if (idx >= 0)
+            {
+                previous = ToStd(winrt::unbox_value_or<hstring>(AddDialogEncryptAlgoCombo().SelectedItem(), L""));
+            }
+        }
+        AddDialogEncryptAlgoCombo().Items().Clear();
+        if (format.supportsZipAes)
+        {
+            AddDialogEncryptAlgoCombo().Items().Append(winrt::box_value(H(L"ZipCrypto")));
+            AddDialogEncryptAlgoCombo().Items().Append(winrt::box_value(H(L"AES-256")));
+            int select = m_settings.compressZipAes ? 1 : 0;
+            if (EqualsNoCase(previous, L"ZipCrypto")) select = 0;
+            else if (EqualsNoCase(previous, L"AES-256")) select = 1;
+            AddDialogEncryptAlgoCombo().SelectedIndex(select);
+        }
+        else if (format.supportsEncryption)
+        {
+            AddDialogEncryptAlgoCombo().Items().Append(winrt::box_value(H(L"AES-256")));
+            AddDialogEncryptAlgoCombo().SelectedIndex(0);
+        }
+        else
+        {
+            AddDialogEncryptAlgoCombo().SelectedIndex(-1);
+        }
+
+        const Visibility encVisibility = format.supportsEncryption ? Visibility::Visible : Visibility::Collapsed;
+        AddDialogEncryptAlgoLabel().Visibility(encVisibility);
+        AddDialogEncryptAlgoCombo().Visibility(encVisibility);
+        AddDialogEncryptAlgoCombo().IsEnabled(format.supportsEncryption);
+        AddDialogShowPasswordCheck().Visibility(encVisibility);
+        AddDialogHeaderEncCheck().Visibility(format.supportsHeaderEncryption ? Visibility::Visible : Visibility::Collapsed);
+        if (!format.supportsEncryption)
+        {
+            AddDialogEncryptCheck().IsChecked(false);
+        }
+        if (!format.supportsHeaderEncryption)
+        {
+            AddDialogHeaderEncCheck().IsChecked(false);
+        }
+    }
+
+    void MainWindow::RefreshAddDialogFormatUi(bool updateExtension)
+    {
+        const auto& formats = UI::GetCompressFormats();
+        const int index = AddDialogFormatCombo().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= formats.size())
+        {
+            return;
+        }
+        const auto& format = formats[static_cast<size_t>(index)];
+        const bool wasUpdating = m_addDialogUpdating;
+        m_addDialogUpdating = true;
+
+        std::wstring previousMethod;
+        {
+            const int methodIndex = AddDialogMethodCombo().SelectedIndex();
+            if (methodIndex > 0)
+            {
+                previousMethod = ToStd(winrt::unbox_value_or<hstring>(AddDialogMethodCombo().SelectedItem(), L""));
+            }
+        }
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        AddDialogMethodCombo().Items().Clear();
+        AddDialogMethodCombo().Items().Append(winrt::box_value(H(UI::GetUiString(UI::UiString::MethodDefault, m_uiLanguage))));
+        for (const auto& method : format.methods)
+        {
+            AddDialogMethodCombo().Items().Append(winrt::box_value(H(method)));
+        }
+        int newMethodIndex = 0;
+        if (!previousMethod.empty())
+        {
+            for (size_t i = 0; i < format.methods.size(); ++i)
+            {
+                if (EqualsNoCase(format.methods[i], previousMethod))
+                {
+                    newMethodIndex = static_cast<int>(i + 1);
+                    break;
+                }
+            }
+        }
+        AddDialogMethodCombo().SelectedIndex(newMethodIndex);
+        AddDialogMethodCombo().IsEnabled(format.supportsMethods);
+
+        AddDialogSolidSizeCombo().IsEnabled(format.supportsSolid);
+        if (!format.supportsSolid)
+        {
+            AddDialogSolidSizeCombo().SelectedIndex(0);
+        }
+
+        RefreshAddDialogEncryptionUi(format, false);
+
+        const bool sfxAllowed = (format.id == L"7z") && m_addSfxAvailable;
+        AddDialogSfxCheck().IsEnabled(sfxAllowed);
+        if (!sfxAllowed)
+        {
+            AddDialogSfxCheck().IsChecked(false);
+        }
+
+        const std::wstring newExt = UI::GetFormatExtension(format.id);
+        if (updateExtension)
+        {
+            const bool sfxChecked = AddDialogSfxCheck().IsChecked() != nullptr && AddDialogSfxCheck().IsChecked().Value();
+            const std::wstring desiredExt = sfxChecked ? std::wstring(L".exe") : newExt;
+            std::wstring name = ToStd(AddDialogArchiveBox().Text());
+            if (!name.empty() && !m_addCurrentExt.empty())
+            {
+                if (name.size() > m_addCurrentExt.size() &&
+                    ::CompareStringOrdinal(name.c_str() + name.size() - m_addCurrentExt.size(), static_cast<int>(m_addCurrentExt.size()),
+                        m_addCurrentExt.c_str(), static_cast<int>(m_addCurrentExt.size()), TRUE) == CSTR_EQUAL)
+                {
+                    name = name.substr(0, name.size() - m_addCurrentExt.size()) + desiredExt;
+                    AddDialogArchiveBox().Text(H(name));
+                }
+            }
+        }
+        m_addCurrentExt = newExt;
+        (void)zh;
+        m_addDialogUpdating = wasUpdating;
+        UpdateAddDialogMemoryEstimate();
+    }
+
+    void MainWindow::UpdateAddDialogMemoryEstimate()
+    {
+        UI::CompressSettings settings;
+        std::wstring error;
+        ReadAddDialogSettings(settings, error);
+        const UI::MemoryEstimate estimate = UI::EstimateCompressMemory(settings);
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        std::wstring text;
+        if (!estimate.known || estimate.compressBytes == 0)
+        {
+            text = zh ? L"压缩所需内存: ?    解压所需内存: ?" : L"Compress memory: ?    Decompress memory: ?";
+        }
+        else
+        {
+            text += zh ? L"压缩所需内存: " : L"Compress memory: ";
+            text += UI::FormatMemorySize(estimate.compressBytes);
+            const std::uint64_t ram = UI::GetSystemRamBytes();
+            if (ram > 0)
+            {
+                const int percent = settings.memUsePercent > 0 ? settings.memUsePercent : 80;
+                text += L" / " + UI::FormatMemorySize(ram / 100 * static_cast<std::uint64_t>(percent));
+                text += L" / " + UI::FormatMemorySize(ram);
+            }
+            text += zh ? L"    解压所需内存: " : L"    Decompress memory: ";
+            text += UI::FormatMemorySize(estimate.decompressBytes);
+        }
+        AddDialogMemoryText().Text(H(text));
+    }
+
+    bool MainWindow::ReadAddDialogSettings(UI::CompressSettings& settings, std::wstring& error)
+    {
+        const auto& formats = UI::GetCompressFormats();
+        const int formatIndex = AddDialogFormatCombo().SelectedIndex();
+        if (formatIndex < 0 || static_cast<size_t>(formatIndex) >= formats.size())
+        {
+            error = L"Select an archive format.";
+            return false;
+        }
+        const auto& format = formats[static_cast<size_t>(formatIndex)];
+        settings.format = format.id;
+
+        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
+        const int levelIndex = AddDialogLevelCombo().SelectedIndex();
+        settings.level = (levelIndex >= 0 && levelIndex < static_cast<int>(std::size(kLevels))) ? kLevels[levelIndex] : 5;
+
+        if (format.supportsMethods)
+        {
+            const int methodIndex = AddDialogMethodCombo().SelectedIndex();
+            if (methodIndex > 0 && static_cast<size_t>(methodIndex - 1) < format.methods.size())
+            {
+                settings.method = format.methods[static_cast<size_t>(methodIndex - 1)];
+            }
+        }
+        settings.dictionarySize = TrimText(ToStd(AddDialogDictBox().Text()));
+        settings.wordSize = TrimText(ToStd(AddDialogWordBox().Text()));
+
+        settings.solid = true;
+        static const wchar_t* const kSolidSizes[] = { L"", L"off", L"4m", L"16m", L"64m", L"256m", L"1g" };
+        const int solidIndex = AddDialogSolidSizeCombo().SelectedIndex();
+        if (format.supportsSolid && solidIndex >= 0 && solidIndex < static_cast<int>(std::size(kSolidSizes)))
+        {
+            const std::wstring value = kSolidSizes[solidIndex];
+            if (value == L"off")
+            {
+                settings.solid = false;
+                settings.solidSize.clear();
+            }
+            else if (!value.empty())
+            {
+                settings.solid = true;
+                settings.solidSize = value;
+            }
+        }
+
+        static const int kThreads[] = { -1, 1, 2, 4, 8, 16 };
+        const int threadsIndex = AddDialogThreadsCombo().SelectedIndex();
+        settings.threads = (threadsIndex >= 0 && threadsIndex < static_cast<int>(std::size(kThreads))) ? kThreads[threadsIndex] : -1;
+
+        static const int kMemUse[] = { 0, 50, 75, 80, 90, 100 };
+        const int memIndex = AddDialogMemUseCombo().SelectedIndex();
+        settings.memUsePercent = (memIndex >= 0 && memIndex < static_cast<int>(std::size(kMemUse))) ? kMemUse[memIndex] : 80;
+
+        static const Core::UpdateMode kUpdateModes[] = {
+            Core::UpdateMode::AddAndReplace, Core::UpdateMode::UpdateAndAdd,
+            Core::UpdateMode::FreshenExisting, Core::UpdateMode::Synchronize };
+        const int updateIndex = AddDialogUpdateModeCombo().SelectedIndex();
+        settings.updateMode = (updateIndex >= 0 && updateIndex < 4) ? kUpdateModes[updateIndex] : Core::UpdateMode::AddAndReplace;
+
+        static const Core::UpdatePathMode kPathModes[] = {
+            Core::UpdatePathMode::Relative, Core::UpdatePathMode::Full, Core::UpdatePathMode::Absolute };
+        const int pathIndex = AddDialogPathModeCombo().SelectedIndex();
+        settings.pathMode = (pathIndex >= 0 && pathIndex < 3) ? kPathModes[pathIndex] : Core::UpdatePathMode::Relative;
+
+        settings.encryptHeaders = false;
+        settings.zipAes = false;
+        settings.passwordDefined = false;
+        settings.password.clear();
+        if (AddDialogEncryptCheck().IsChecked() != nullptr && AddDialogEncryptCheck().IsChecked().Value() && format.supportsEncryption)
+        {
+            const std::wstring password = ToStd(AddDialogPasswordBox().Password());
+            const std::wstring confirm = ToStd(AddDialogPasswordConfirmBox().Password());
+            if (password.empty())
+            {
+                error = L"Enter a password or clear the Encrypt option.";
+                return false;
+            }
+            if (password != confirm)
+            {
+                error = L"The passwords do not match.";
+                return false;
+            }
+            settings.encrypt = true;
+            settings.passwordDefined = true;
+            settings.password = password;
+            settings.encryptHeaders = format.supportsHeaderEncryption && AddDialogHeaderEncCheck().IsChecked() != nullptr && AddDialogHeaderEncCheck().IsChecked().Value();
+            if (format.supportsZipAes)
+            {
+                settings.zipAes = AddDialogEncryptAlgoCombo().SelectedIndex() == 1;
+            }
+            else
+            {
+                settings.zipAes = true;
+            }
+        }
+
+        settings.volumeSize = 0;
+        const std::wstring volumeText = TrimText(ToStd(AddDialogVolumeBox().Text()));
+        if (!volumeText.empty())
+        {
+            std::uint64_t volumeSize = 0;
+            if (!UI::ParseSizeText(volumeText, volumeSize) || volumeSize == 0)
+            {
+                error = L"Invalid volume size: " + volumeText;
+                return false;
+            }
+            settings.volumeSize = volumeSize;
+        }
+
+        settings.advancedProperties = UI::ParseAdvancedProperties(ToStd(AddDialogParamsBox().Text()));
+        settings.compressSharedFiles = AddDialogSharedCheck().IsChecked() != nullptr && AddDialogSharedCheck().IsChecked().Value();
+        settings.deleteAfterCompressing = AddDialogDeleteSourceCheck().IsChecked() != nullptr && AddDialogDeleteSourceCheck().IsChecked().Value();
+        settings.sfx = AddDialogSfxCheck().IsChecked() != nullptr && AddDialogSfxCheck().IsChecked().Value() && format.id == L"7z" && m_addSfxAvailable;
+        settings.storeSymLinks = AddOptSymLinksCheck().IsChecked() != nullptr && AddOptSymLinksCheck().IsChecked().Value();
+        settings.storeHardLinks = AddOptHardLinksCheck().IsChecked() != nullptr && AddOptHardLinksCheck().IsChecked().Value();
+        settings.storeAltStreams = AddOptAltStreamsCheck().IsChecked() != nullptr && AddOptAltStreamsCheck().IsChecked().Value();
+        settings.storeSecurity = AddOptSecurityCheck().IsChecked() != nullptr && AddOptSecurityCheck().IsChecked().Value();
+        settings.setArcMTime = AddOptSetArcMTimeCheck().IsChecked() != nullptr && AddOptSetArcMTimeCheck().IsChecked().Value();
+        settings.preserveATime = AddOptPreserveATimeCheck().IsChecked() != nullptr && AddOptPreserveATimeCheck().IsChecked().Value();
+
+        if (settings.deleteAfterCompressing && settings.updateMode != Core::UpdateMode::AddAndReplace)
+        {
+            error = L"Delete files after compression is only supported in 'Add and replace files' mode.";
+            return false;
+        }
+        return true;
+    }
+
     void MainWindow::ShowAddDialog(Core::UpdateRequest request, const std::wstring& initialFormat, bool appendExtension)
     {
         m_pendingAddRequest = std::move(request);
@@ -1780,16 +2100,98 @@ namespace winrt::SevenZip::Gui::implementation
 
         const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
         AddDialogTitle().Text(H(zh ? L"添加到压缩包" : L"Add to archive"));
-        AddDialogArchiveLabel().Text(H(zh ? L"压缩包" : L"Archive"));
-        AddDialogFormatLabel().Text(H(zh ? L"压缩包格式" : L"Archive format"));
-        AddDialogLevelLabel().Text(H(zh ? L"压缩级别" : L"Compression level"));
-        AddDialogPasswordLabel().Text(H(zh ? L"密码（可选）" : L"Password (optional)"));
-        AddDialogInfo().Text(H(zh ? L"将所选项目添加到新压缩包或已有压缩包中。" : L"Adds the selected items to a new or existing archive."));
+        AddDialogArchiveLabel().Text(H(zh ? L"压缩包(&A)" : L"Archive"));
+        AddDialogUpdateModeLabel().Text(H(zh ? L"更新方式(&U)" : L"Update mode"));
+        AddDialogPathModeLabel().Text(H(zh ? L"路径模式" : L"Path mode"));
+        AddDialogFormatLabel().Text(H(zh ? L"压缩格式(&F)" : L"Archive format"));
+        AddDialogLevelLabel().Text(H(zh ? L"压缩等级(&L)" : L"Compression level"));
+        AddDialogMethodLabel().Text(H(zh ? L"压缩方法(&M)" : L"Method"));
+        AddDialogDictLabel().Text(H(zh ? L"字典大小(&D)" : L"Dictionary size (e.g. 16m)"));
+        AddDialogWordLabel().Text(H(zh ? L"单词大小(&W)" : L"Word size (e.g. 64)"));
+        AddDialogThreadsLabel().Text(H(zh ? L"CPU 线程数" : L"Threads"));
+        AddDialogVolumeLabel().Text(H(zh ? L"分卷大小，字节(&V)" : L"Split into volumes (e.g. 10m)"));
+        AddDialogSolidSizeLabel().Text(H(zh ? L"固实数据大小" : L"Solid block size"));
+        AddDialogMemUseLabel().Text(H(zh ? L"内存使用限制" : L"Memory usage limit"));
+        AddDialogEncryptCheck().Content(winrt::box_value(H(zh ? L"加密" : L"Encrypt with password")));
+        AddDialogPasswordBox().PlaceholderText(H(zh ? L"输入密码" : L"Password"));
+        AddDialogPasswordConfirmBox().PlaceholderText(H(zh ? L"重新输入" : L"Confirm password"));
+        AddDialogHeaderEncCheck().Content(winrt::box_value(H(zh ? L"加密文件名(&N)" : L"Encrypt file names and headers (7z)")));
+        AddDialogEncryptAlgoLabel().Text(H(zh ? L"加密算法" : L"Encryption method"));
+        AddDialogShowPasswordCheck().Content(winrt::box_value(H(zh ? L"显示密码(&S)" : L"Show password")));
+        AddDialogSfxCheck().Content(winrt::box_value(H(zh ? L"创建自解压程序(&X)" : L"Create SFX archive")));
+        AddDialogSharedCheck().Content(winrt::box_value(H(zh ? L"压缩共享文件" : L"Compress shared files")));
+        AddDialogDeleteSourceCheck().Content(winrt::box_value(H(zh ? L"操作完成后删除源文件" : L"Delete files after compression")));
+        AddDialogParamsLabel().Text(H(zh ? L"参数(&P)" : L"Parameters (-m, space or semicolon separated)"));
+        AddDialogOptionsButton().Content(winrt::box_value(H(zh ? L"选项" : L"Options")));
+        AddDialogHelpButton().Content(winrt::box_value(H(zh ? L"帮助" : L"Help")));
         AddDialogOkButton().Content(winrt::box_value(H(zh ? L"确定" : L"OK")));
         AddDialogCancelButton().Content(winrt::box_value(H(zh ? L"取消" : L"Cancel")));
+        AddDialogInfo().Text(H(zh ? L"将所选项目添加到新压缩包或已有压缩包中。" : L"Adds the selected items to a new or existing archive."));
+        AddDialogHistoryCombo().PlaceholderText(H(zh ? L"历史记录" : L"History"));
 
+        AddOptionsTitle().Text(H(zh ? L"选项" : L"Options"));
+        AddOptionsNtfsLabel().Text(H(L"NTFS"));
+        AddOptSymLinksCheck().Content(winrt::box_value(H(zh ? L"保存符号链接" : L"Store symbolic links")));
+        AddOptHardLinksCheck().Content(winrt::box_value(H(zh ? L"保存硬链接" : L"Store hard links")));
+        AddOptAltStreamsCheck().Content(winrt::box_value(H(zh ? L"保存交替数据流" : L"Store alternate data streams")));
+        AddOptSecurityCheck().Content(winrt::box_value(H(zh ? L"保存文件安全设置" : L"Store file security")));
+        AddOptionsTimeLabel().Text(H(zh ? L"时间" : L"Time"));
+        AddOptSetArcMTimeCheck().Content(winrt::box_value(H(zh ? L"设置压缩包时间为当前文件时间" : L"Set archive time to latest file time")));
+        AddOptPreserveATimeCheck().Content(winrt::box_value(H(zh ? L"不更改源文件最后访问时间" : L"Do not change source files last access time")));
+        AddOptionsOkButton().Content(winrt::box_value(H(zh ? L"确定" : L"OK")));
+        AddOptionsCancelButton().Content(winrt::box_value(H(zh ? L"取消" : L"Cancel")));
+        AddHelpTitle().Text(H(zh ? L"添加到压缩包 - 帮助" : L"Add to Archive - Help"));
+        AddHelpCloseButton().Content(winrt::box_value(H(zh ? L"关闭" : L"Close")));
+        AddHelpText().Text(H(zh
+            ? L"添加到压缩包\n\n"
+              L"• 压缩包 / 压缩格式：选择输出文件与归档格式（7z、zip、tar、gzip、bzip2、xz）。\n"
+              L"• 更新方式：添加并替换文件、更新并添加文件、只刷新已存在的文件、同步压缩包内容。\n"
+              L"• 路径模式：相对路径（默认）、完整路径（保留盘符与目录结构）、绝对路径。\n"
+              L"• 压缩等级 / 压缩方法 / 字典大小 / 单词大小：按所选格式提供的编码器与参数。\n"
+              L"• 固实数据大小 / CPU 线程数：7z 固实块大小与并发线程数。\n"
+              L"• 压缩所需内存 / 解压所需内存：根据当前设置估算；内存使用限制控制压缩时可占用的内存比例（默认 80%）。\n"
+              L"• 分卷大小：把归档拆分为多个分卷，例如 10m、700m。\n"
+              L"• 参数：直接附加 7-Zip 方法参数（-m），如 fb=64 mc=24。\n"
+              L"• 加密：设置密码后启用加密；zip 可选 ZipCrypto 或 AES-256，7z 可同时加密文件名。\n"
+              L"• 创建自解压程序：生成可由 7z.sfx 启动的 .exe 归档（需要 7z.sfx）。\n"
+              L"• 压缩共享文件 / 操作完成后删除源文件：对应 -ssw / -sdel。\n"
+              L"• “选项”按钮：配置 NTFS 属性保存与时间戳选项。"
+            : L"Add to Archive\n\n"
+              L"• Archive / Archive format: output file and archive format (7z, zip, tar, gzip, bzip2, xz).\n"
+              L"• Update mode: add and replace files, update and add files, freshen existing files, sync archive contents.\n"
+              L"• Path mode: relative paths (default), full paths (keep drive and folders), absolute paths.\n"
+              L"• Level / Method / Dictionary / Word size: codec and parameters provided by the selected format.\n"
+              L"• Solid block size / Threads: 7z solid block size and worker thread count.\n"
+              L"• Compress / Decompress memory: estimated from the current settings; the memory usage limit caps compression memory (default 80%).\n"
+              L"• Split to volumes: split the archive into volumes such as 10m or 700m.\n"
+              L"• Parameters: raw 7-Zip -m method properties, e.g. fb=64 mc=24.\n"
+              L"• Encryption: a password enables encryption; zip supports ZipCrypto or AES-256, 7z can also encrypt file names.\n"
+              L"• Create SFX archive: produces an .exe archive started by 7z.sfx (requires 7z.sfx).\n"
+              L"• Compress shared files / Delete files after compression: -ssw / -sdel.\n"
+              L"• Options: NTFS attributes and timestamp options."));
+
+        m_addDialogUpdating = true;
         AddDialogArchiveBox().Text(H(m_pendingAddRequest.archivePath));
+        AddDialogErrorText().Text(L"");
+        AddDialogErrorText().Visibility(Visibility::Collapsed);
+        AddDialogParamsBox().Text(L"");
+        AddDialogDictBox().Text(L"");
+        AddDialogWordBox().Text(L"");
+        AddDialogVolumeBox().Text(L"");
+        AddDialogMemoryText().Text(L"");
         AddDialogPasswordBox().Password(L"");
+        AddDialogPasswordConfirmBox().Password(L"");
+        AddDialogPasswordBox().PasswordRevealMode(PasswordRevealMode::Hidden);
+        AddDialogPasswordConfirmBox().PasswordRevealMode(PasswordRevealMode::Hidden);
+        AddDialogShowPasswordCheck().IsChecked(false);
+        AddOptSymLinksCheck().IsChecked(false);
+        AddOptHardLinksCheck().IsChecked(false);
+        AddOptAltStreamsCheck().IsChecked(false);
+        AddOptSecurityCheck().IsChecked(false);
+        AddOptSetArcMTimeCheck().IsChecked(false);
+        AddOptPreserveATimeCheck().IsChecked(false);
+        AddOptionsOverlay().Visibility(Visibility::Collapsed);
+        AddHelpOverlay().Visibility(Visibility::Collapsed);
 
         AddDialogFormatCombo().Items().Clear();
         const auto& formats = UI::GetCompressFormats();
@@ -1803,40 +2205,285 @@ namespace winrt::SevenZip::Gui::implementation
             }
         }
         AddDialogFormatCombo().SelectedIndex(formatIndex);
+        m_addCurrentExt = UI::GetFormatExtension(formats[static_cast<size_t>(formatIndex)].id);
 
-        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
-        (void)kLevels;
+        static const int kLevelVals[] = { 0, 1, 3, 5, 7, 9 };
         AddDialogLevelCombo().Items().Clear();
         for (UI::UiString id : { UI::UiString::LevelStore, UI::UiString::LevelFastest, UI::UiString::LevelFast, UI::UiString::LevelNormal, UI::UiString::LevelMaximum, UI::UiString::LevelUltra })
         {
             AddDialogLevelCombo().Items().Append(winrt::box_value(H(UI::GetUiString(id, m_uiLanguage))));
         }
-        AddDialogLevelCombo().SelectedIndex(3);
+        int levelIndex = 3;
+        if (m_pendingAddRequest.compress.level >= 0)
+        {
+            for (int i = 0; i < 6; ++i)
+            {
+                if (kLevelVals[i] == m_pendingAddRequest.compress.level)
+                {
+                    levelIndex = i;
+                    break;
+                }
+            }
+        }
+        AddDialogLevelCombo().SelectedIndex(levelIndex);
+
+        AddDialogThreadsCombo().Items().Clear();
+        AddDialogThreadsCombo().Items().Append(winrt::box_value(H(UI::GetUiString(UI::UiString::ThreadsAuto, m_uiLanguage))));
+        for (const wchar_t* value : { L"1", L"2", L"4", L"8", L"16" })
+        {
+            AddDialogThreadsCombo().Items().Append(winrt::box_value(H(value)));
+        }
+        AddDialogThreadsCombo().SelectedIndex(0);
+
+        AddDialogUpdateModeCombo().Items().Clear();
+        for (const wchar_t* s : { zh ? L"添加并替换文件" : L"Add and replace files", zh ? L"更新并添加文件" : L"Update and add files", zh ? L"只刷新已存在的文件" : L"Freshen existing files", zh ? L"同步压缩包内容" : L"Sync archive contents" })
+        {
+            AddDialogUpdateModeCombo().Items().Append(winrt::box_value(H(s)));
+        }
+        AddDialogUpdateModeCombo().SelectedIndex(0);
+        AddDialogPathModeCombo().Items().Clear();
+        for (const wchar_t* s : { zh ? L"相对路径" : L"Relative paths", zh ? L"完整路径" : L"Full paths", zh ? L"绝对路径" : L"Absolute paths" })
+        {
+            AddDialogPathModeCombo().Items().Append(winrt::box_value(H(s)));
+        }
+        AddDialogPathModeCombo().SelectedIndex(0);
+        AddDialogSolidSizeCombo().Items().Clear();
+        for (const wchar_t* s : { zh ? L"自动" : L"Auto", zh ? L"关闭" : L"Off", L"4m", L"16m", L"64m", L"256m", L"1g" })
+        {
+            AddDialogSolidSizeCombo().Items().Append(winrt::box_value(H(s)));
+        }
+        AddDialogSolidSizeCombo().SelectedIndex(0);
+        AddDialogMemUseCombo().Items().Clear();
+        for (const wchar_t* s : { zh ? L"不限制" : L"No limit", L"50%", L"75%", L"80%", L"90%", L"100%" })
+        {
+            AddDialogMemUseCombo().Items().Append(winrt::box_value(H(s)));
+        }
+        AddDialogMemUseCombo().SelectedIndex(3);
+
+        // Reflect command-line values in the dialog.
+        if (!m_pendingAddRequest.compress.dictionarySize.empty())
+        {
+            AddDialogDictBox().Text(H(m_pendingAddRequest.compress.dictionarySize));
+        }
+        if (!m_pendingAddRequest.compress.wordSize.empty())
+        {
+            AddDialogWordBox().Text(H(m_pendingAddRequest.compress.wordSize));
+        }
+        if (!m_pendingAddRequest.compress.volumeSizes.empty())
+        {
+            AddDialogVolumeBox().Text(H(UI::FormatSizeText(m_pendingAddRequest.compress.volumeSizes[0])));
+        }
+        {
+            static const int kThreadVals[] = { -1, 1, 2, 4, 8, 16 };
+            if (m_pendingAddRequest.compress.threads >= 0)
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    if (kThreadVals[i] == m_pendingAddRequest.compress.threads)
+                    {
+                        AddDialogThreadsCombo().SelectedIndex(i);
+                        break;
+                    }
+                }
+            }
+            std::wstring params;
+            for (const auto& property : m_pendingAddRequest.compress.properties)
+            {
+                if (!params.empty()) params += L" ";
+                params += property.name;
+                if (!property.value.empty())
+                {
+                    params += L"=" + property.value;
+                }
+            }
+            AddDialogParamsBox().Text(H(params));
+        }
+        AddDialogEncryptCheck().IsChecked(m_pendingAddRequest.compress.passwordDefined);
+        if (m_pendingAddRequest.compress.passwordDefined)
+        {
+            AddDialogPasswordBox().Password(H(m_pendingAddRequest.compress.password));
+            AddDialogPasswordConfirmBox().Password(H(m_pendingAddRequest.compress.password));
+        }
+        AddDialogHeaderEncCheck().IsChecked(m_pendingAddRequest.compress.encryptHeaders);
+        AddDialogSharedCheck().IsChecked(m_pendingAddRequest.compress.compressSharedFiles);
+        AddDialogDeleteSourceCheck().IsChecked(m_pendingAddRequest.deleteAfterCompressing);
+        m_addSfxAvailable = !UI::FindSfxModulePath().empty();
+        AddDialogSfxCheck().IsChecked(false);
+
+        RefreshAddDialogHistoryUi();
+        m_addDialogUpdating = false;
+        RefreshAddDialogFormatUi(false);
+        UpdateAddDialogMemoryEstimate();
 
         AddDialogOverlay().Visibility(Visibility::Visible);
         AddDialogArchiveBox().Focus(FocusState::Programmatic);
     }
 
+    void MainWindow::OnAddDialogFormatChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        RefreshAddDialogFormatUi(true);
+    }
+
+    void MainWindow::OnAddDialogOptionChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        UpdateAddDialogMemoryEstimate();
+    }
+
+    void MainWindow::OnAddDialogOptionTextChanged(IInspectable const&, TextChangedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        UpdateAddDialogMemoryEstimate();
+    }
+
+    void MainWindow::OnAddDialogCheckChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        UpdateAddDialogMemoryEstimate();
+    }
+
+    void MainWindow::OnAddDialogSfxCheckChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        const auto& formats = UI::GetCompressFormats();
+        const int index = AddDialogFormatCombo().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= formats.size())
+        {
+            return;
+        }
+        const std::wstring formatExt = UI::GetFormatExtension(formats[static_cast<size_t>(index)].id);
+        const bool checked = AddDialogSfxCheck().IsChecked() != nullptr && AddDialogSfxCheck().IsChecked().Value();
+        const std::wstring fromExt = checked ? formatExt : std::wstring(L".exe");
+        const std::wstring toExt = checked ? std::wstring(L".exe") : formatExt;
+        std::wstring name = ToStd(AddDialogArchiveBox().Text());
+        if (!name.empty())
+        {
+            if (name.size() > fromExt.size() &&
+                ::CompareStringOrdinal(name.c_str() + name.size() - fromExt.size(), static_cast<int>(fromExt.size()),
+                    fromExt.c_str(), static_cast<int>(fromExt.size()), TRUE) == CSTR_EQUAL)
+            {
+                name = name.substr(0, name.size() - fromExt.size()) + toExt;
+            }
+            else if (name.find(L'.') == std::wstring::npos || (name.size() > 4 &&
+                ::CompareStringOrdinal(name.c_str() + name.size() - 4, 4, L".exe", 4, TRUE) == CSTR_EQUAL))
+            {
+                name += toExt;
+            }
+            AddDialogArchiveBox().Text(H(name));
+        }
+        UpdateAddDialogMemoryEstimate();
+    }
+
+    void MainWindow::OnAddDialogShowPasswordChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        const bool show = AddDialogShowPasswordCheck().IsChecked() != nullptr && AddDialogShowPasswordCheck().IsChecked().Value();
+        const PasswordRevealMode mode = show ? PasswordRevealMode::Visible : PasswordRevealMode::Hidden;
+        AddDialogPasswordBox().PasswordRevealMode(mode);
+        AddDialogPasswordConfirmBox().PasswordRevealMode(mode);
+    }
+
+    void MainWindow::OnAddDialogHistoryChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (m_addDialogUpdating)
+        {
+            return;
+        }
+        const int index = AddDialogHistoryCombo().SelectedIndex();
+        if (index >= 0)
+        {
+            const auto item = winrt::unbox_value_or<hstring>(AddDialogHistoryCombo().SelectedItem(), L"");
+            if (!item.empty())
+            {
+                AddDialogArchiveBox().Text(item);
+            }
+        }
+    }
+
+    void MainWindow::OnAddDialogBrowseClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        const auto& formats = UI::GetCompressFormats();
+        const int index = AddDialogFormatCombo().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= formats.size())
+        {
+            return;
+        }
+        const auto& format = formats[static_cast<size_t>(index)];
+        const bool sfx = AddDialogSfxCheck().IsChecked() != nullptr && AddDialogSfxCheck().IsChecked().Value();
+        const std::wstring pattern = sfx ? std::wstring(L"*.exe") : (L"*" + UI::GetFormatExtension(format.id));
+        const std::wstring chosen = UI::ShowSaveFileDialog(
+            ToStd(AddDialogArchiveBox().Text()),
+            m_uiLanguage == UI::UiLanguage::Chinese ? L"压缩包" : L"Archive",
+            pattern);
+        if (!chosen.empty())
+        {
+            AddDialogArchiveBox().Text(H(chosen));
+        }
+    }
+
+    void MainWindow::OnAddDialogOptionsClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddOptionsOverlay().Visibility(Visibility::Visible);
+    }
+
+    void MainWindow::OnAddDialogOptionsOkClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddOptionsOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    void MainWindow::OnAddDialogOptionsCancelClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddOptionsOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    void MainWindow::OnAddDialogHelpClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddHelpOverlay().Visibility(Visibility::Visible);
+    }
+
+    void MainWindow::OnAddDialogHelpCloseClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddHelpOverlay().Visibility(Visibility::Collapsed);
+    }
+
     void MainWindow::OnAddDialogOkClick(IInspectable const&, RoutedEventArgs const&)
     {
-        Core::UpdateRequest request = std::move(m_pendingAddRequest);
-        m_pendingAddRequest = {};
-
         std::wstring archivePath = TrimText(ToStd(AddDialogArchiveBox().Text()));
         if (archivePath.empty())
         {
+            AddDialogErrorText().Text(H(L"Enter an archive file name."));
+            AddDialogErrorText().Visibility(Visibility::Visible);
             return;
         }
         archivePath = MakeFullPath(archivePath);
 
-        const auto& formats = UI::GetCompressFormats();
-        const int formatIndex = AddDialogFormatCombo().SelectedIndex();
-        std::wstring format = (formatIndex >= 0 && static_cast<size_t>(formatIndex) < formats.size())
-            ? formats[static_cast<size_t>(formatIndex)].id
-            : std::wstring(L"7z");
+        UI::CompressSettings settings;
+        std::wstring error;
+        if (!ReadAddDialogSettings(settings, error))
+        {
+            AddDialogErrorText().Text(H(error));
+            AddDialogErrorText().Visibility(Visibility::Visible);
+            return;
+        }
+
+        const std::wstring newExt = settings.sfx ? std::wstring(L".exe") : DefaultExtensionForFormat(settings.format);
         if (m_pendingAddAppendExtension)
         {
-            const std::wstring newExt = DefaultExtensionForFormat(format);
             // The dialog is pre-filled with a ".7z" name; follow the selected format.
             if (!HasFileExtension(archivePath))
             {
@@ -1847,30 +2494,55 @@ namespace winrt::SevenZip::Gui::implementation
                 archivePath = archivePath.substr(0, archivePath.size() - 3) + newExt;
             }
         }
-
-        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
-        const int levelIndex = AddDialogLevelCombo().SelectedIndex();
-        const int level = (levelIndex >= 0 && levelIndex < static_cast<int>(std::size(kLevels))) ? kLevels[levelIndex] : 5;
-
-        request.archivePath = archivePath;
-        request.compress.format = format;
-        request.compress.level = level;
-        const std::wstring password = ToStd(AddDialogPasswordBox().Password());
-        if (!password.empty())
+        if (settings.sfx)
         {
-            request.compress.passwordDefined = true;
-            request.compress.password = password;
+            const std::wstring formatExt = DefaultExtensionForFormat(settings.format);
+            if (archivePath.size() > formatExt.size() &&
+                ::CompareStringOrdinal(archivePath.c_str() + archivePath.size() - formatExt.size(), static_cast<int>(formatExt.size()),
+                    formatExt.c_str(), static_cast<int>(formatExt.size()), TRUE) == CSTR_EQUAL)
+            {
+                archivePath = archivePath.substr(0, archivePath.size() - formatExt.size());
+            }
+            if (archivePath.size() < 4 ||
+                ::CompareStringOrdinal(archivePath.c_str() + archivePath.size() - 4, 4, L".exe", 4, TRUE) != CSTR_EQUAL)
+            {
+                archivePath += L".exe";
+            }
         }
 
+        Core::UpdateRequest request = std::move(m_pendingAddRequest);
+        m_pendingAddRequest = {};
+        request.archivePath = archivePath;
+        UI::ApplyCompressSettings(request, settings);
+
+        m_settings.compressFormat = settings.format;
+        m_settings.compressLevel = settings.level;
+        m_settings.compressThreads = settings.threads;
+        m_settings.compressSolid = settings.solid;
+        if (auto* info = UI::FindCompressFormat(settings.format); info != nullptr && info->supportsZipAes)
+        {
+            m_settings.compressZipAes = AddDialogEncryptAlgoCombo().SelectedIndex() == 1;
+        }
+        m_settings.compressEncryptHeaders = AddDialogHeaderEncCheck().IsChecked() != nullptr && AddDialogHeaderEncCheck().IsChecked().Value();
+        UI::AddArchiveHistory(m_settings, archivePath);
+        SaveSettings();
+
+        AddOptionsOverlay().Visibility(Visibility::Collapsed);
+        AddHelpOverlay().Visibility(Visibility::Collapsed);
         AddDialogOverlay().Visibility(Visibility::Collapsed);
         AddDialogPasswordBox().Password(L"");
+        AddDialogPasswordConfirmBox().Password(L"");
         m_pendingAddAppendExtension = false;
         StartUpdateOperation(std::move(request));
     }
 
     void MainWindow::OnAddDialogCancelClick(IInspectable const&, RoutedEventArgs const&)
     {
+        AddOptionsOverlay().Visibility(Visibility::Collapsed);
+        AddHelpOverlay().Visibility(Visibility::Collapsed);
         AddDialogOverlay().Visibility(Visibility::Collapsed);
+        AddDialogPasswordBox().Password(L"");
+        AddDialogPasswordConfirmBox().Password(L"");
         m_pendingAddRequest = {};
         m_pendingAddAppendExtension = false;
         Close();

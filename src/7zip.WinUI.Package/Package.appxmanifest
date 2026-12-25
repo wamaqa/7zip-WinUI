@@ -34,8 +34,8 @@
   <Applications>
     <Application Id="App7zFM" Executable="FM\7zFM.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="7-Zip File Manager (WinUI)"
-        Description="7-Zip file manager, rewritten with WinUI 3"
+        DisplayName="7zip-WinUI"
+        Description="7zip-WinUI file manager, rewritten with WinUI 3"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -70,7 +70,7 @@
         <!-- Windows 11 modern context menu: in-proc COM server hosted via SurrogateServer -->
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:SurrogateServer DisplayName="7-Zip Shell Extension">
+            <com:SurrogateServer DisplayName="7zip-WinUI Shell Extension">
               <com:Class
                 Id="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01"
                 Path="FM\7zipShellExt.dll"
@@ -82,7 +82,7 @@
         <!-- Declarative registration for Explorer's Windows 11 context menu.
              "*" covers all files (including archives), "Directory" covers folders.
              Do not list archive extensions (.zip, .7z, ...) next to "*": a file then
-             matches two ItemTypes and Explorer shows the "7-Zip" submenu twice. -->
+             matches two ItemTypes and Explorer shows the "7zip-WinUI" submenu twice. -->
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
@@ -98,8 +98,8 @@
 
     <Application Id="App7zG" Executable="Gui\7zG.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="7-Zip GUI Host (WinUI)"
-        Description="7-Zip GUI dialogs and progress host, rewritten with WinUI 3"
+        DisplayName="7zip-WinUI GUI Host"
+        Description="7zip-WinUI GUI dialogs and progress host, rewritten with WinUI 3"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

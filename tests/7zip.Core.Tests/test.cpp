@@ -878,6 +878,239 @@ int main()
         Check(GetFallbackSettingsDirectory().find(L"SevenZipWinUI") != std::wstring::npos, L"Settings: fallback directory path");
     }
 
+    // ---- Add to archive dialog options (ADD-01..ADD-12) ----
+    {
+        using namespace SevenZip::UI;
+        const std::wstring work = root + L"\\addopts";
+        const std::wstring sub = work + L"\\sub";
+        ::CreateDirectoryW(work.c_str(), nullptr);
+        ::CreateDirectoryW(sub.c_str(), nullptr);
+        auto writeText = [](const std::wstring& path, const std::string& text)
+        {
+            return WriteBinary(path, std::vector<std::uint8_t>(text.begin(), text.end()));
+        };
+        auto readText = [](const std::wstring& path, std::string& text)
+        {
+            std::vector<std::uint8_t> data;
+            if (!ReadBinary(path, data)) return false;
+            text.assign(data.begin(), data.end());
+            return true;
+        };
+        writeText(work + L"\\a.txt", "alpha-1");
+        writeText(work + L"\\b.txt", "bravo-1");
+        writeText(sub + L"\\full.txt", "full-path");
+
+        // CompressSettings -> Core options mapping (ADD-02..ADD-08, ADD-11 options).
+        CompressSettings cs;
+        cs.format = L"7z";
+        cs.level = 5;
+        cs.solid = true;
+        cs.solidSize = L"16m";
+        cs.updateMode = SevenZip::Core::UpdateMode::UpdateAndAdd;
+        cs.pathMode = SevenZip::Core::UpdatePathMode::Absolute;
+        cs.memUsePercent = 80;
+        cs.compressSharedFiles = true;
+        cs.deleteAfterCompressing = true;
+        cs.storeSymLinks = cs.storeHardLinks = cs.storeAltStreams = cs.storeSecurity = true;
+        cs.setArcMTime = cs.preserveATime = true;
+        SevenZip::Core::UpdateRequest ur;
+        ApplyCompressSettings(ur, cs);
+        Check(ur.compress.solidSize == L"16m" && ur.compress.memUse == L"80%" && ur.compress.compressSharedFiles, L"UI: ApplyCompressSettings maps solidSize/memUse/shared");
+        Check(ur.updateMode == SevenZip::Core::UpdateMode::UpdateAndAdd && ur.pathMode == SevenZip::Core::UpdatePathMode::Absolute && ur.deleteAfterCompressing, L"UI: ApplyCompressSettings maps updateMode/pathMode/deleteAfter");
+        Check(ur.compress.storeSymLinks && ur.compress.storeHardLinks && ur.compress.storeAltStreams && ur.compress.storeSecurity && ur.compress.setArcMTime && ur.compress.preserveATime, L"UI: ApplyCompressSettings maps NTFS/time options");
+
+        // Memory estimates (ADD-05).
+        CompressSettings est;
+        est.format = L"7z";
+        est.level = 5;
+        est.method = L"LZMA2";
+        est.dictionarySize = L"16m";
+        est.threads = 4;
+        auto mem = EstimateCompressMemory(est);
+        Check(mem.known && mem.compressBytes > (16ULL << 20) && mem.decompressBytes == (16ULL << 20) + (2ULL << 20), L"UI: LZMA2 memory estimate");
+        est.format = L"zip";
+        est.method = L"Deflate";
+        est.dictionarySize.clear();
+        mem = EstimateCompressMemory(est);
+        Check(mem.known && mem.compressBytes == 4ULL * (4ULL << 20) && mem.decompressBytes == (2ULL << 20), L"UI: Deflate memory estimate");
+        CheckEq(FormatMemorySize(2ULL << 20), L"2 MB", L"UI: FormatMemorySize MB");
+        CheckEq(FormatMemorySize(26ULL << 30), L"26 GB", L"UI: FormatMemorySize GB");
+        CheckEq(FormatMemorySize((26ULL << 30) + (1ULL << 20)), L"27 GB", L"UI: FormatMemorySize rounds up GB");
+        Check(GetSystemRamBytes() > 0, L"UI: system RAM size reported");
+
+        // archiveHistory persistence (ADD-01).
+        AppSettings hist;
+        AddArchiveHistory(hist, L"C:\\out\\a.7z");
+        AddArchiveHistory(hist, L"C:\\out\\b.zip");
+        AddArchiveHistory(hist, L"C:\\out\\a.7z");
+        Check(hist.archiveHistory.size() == 2 && hist.archiveHistory[0] == L"C:\\out\\a.7z", L"Settings: AddArchiveHistory dedupes and moves to front");
+        for (int i = 0; i < 30; ++i) AddArchiveHistory(hist, L"C:\\h" + std::to_wstring(i) + L".7z", 20);
+        Check(hist.archiveHistory.size() == 20, L"Settings: AddArchiveHistory caps list");
+        AppSettings hloaded;
+        Check(DeserializeSettings(SerializeSettings(hist), hloaded) && hloaded.archiveHistory == hist.archiveHistory, L"Settings: archiveHistory round-trip");
+
+        // Core: update modes (ADD-02).
+        const std::wstring modeArc = root + L"\\modes.7z";
+        UpdateRequest req;
+        req.archivePath = modeArc;
+        req.action = UpdateAction::Add;
+        req.items = { work + L"\\a.txt", work + L"\\b.txt" };
+        req.compress.format = L"7z";
+        auto ures = UpdateArchive(req, {});
+        Check(ures.ok, L"AddMode: initial archive created");
+        writeText(work + L"\\a.txt", "alpha-2");
+        writeText(work + L"\\c.txt", "charlie-new");
+        // Freshen existing files: updates a.txt, does not add c.txt.
+        req = {};
+        req.archivePath = modeArc;
+        req.action = UpdateAction::Add;
+        req.updateMode = UpdateMode::FreshenExisting;
+        req.items = { work + L"\\a.txt", work + L"\\c.txt" };
+        req.compress.format = L"7z";
+        ures = UpdateArchive(req, {});
+        auto listing = ListArchive(modeArc);
+        Check(ures.ok && listing.ok && FindEntry(listing.entries, L"a.txt") != nullptr && FindEntry(listing.entries, L"c.txt") == nullptr, L"UpdateMode: FreshenExisting updates existing and skips new files");
+        {
+            const std::wstring out = root + L"\\modes_out1";
+            ::CreateDirectoryW(out.c_str(), nullptr);
+            ExtractRequest er;
+            er.archivePath = modeArc;
+            er.outputDir = out;
+            std::string text;
+            Check(ExtractArchive(er, {}).ok && readText(out + L"\\a.txt", text) && text == "alpha-2", L"UpdateMode: FreshenExisting updated file content");
+        }
+        // Update and add: adds the new file c.txt.
+        req = {};
+        req.archivePath = modeArc;
+        req.action = UpdateAction::Add;
+        req.updateMode = UpdateMode::UpdateAndAdd;
+        req.items = { work + L"\\a.txt", work + L"\\c.txt" };
+        req.compress.format = L"7z";
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(modeArc);
+        Check(ures.ok && FindEntry(listing.entries, L"c.txt") != nullptr, L"UpdateMode: UpdateAndAdd adds new files");
+        // Synchronize: items not present on disk are removed from the archive.
+        // The censor covers the whole folder (wildcard) so missing archive items are masked.
+        ::DeleteFileW((work + L"\\b.txt").c_str());
+        ::DeleteFileW((work + L"\\c.txt").c_str());
+        req = {};
+        req.archivePath = modeArc;
+        req.action = UpdateAction::Add;
+        req.updateMode = UpdateMode::Synchronize;
+        req.items = { work + L"\\*" };
+        req.compress.format = L"7z";
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(modeArc);
+        Check(ures.ok && FindEntry(listing.entries, L"a.txt") != nullptr && FindEntry(listing.entries, L"b.txt") == nullptr && FindEntry(listing.entries, L"c.txt") == nullptr, L"UpdateMode: Synchronize removes archive items missing on disk");
+
+        // Core: path modes (ADD-03).
+        const std::wstring relArc = root + L"\\rel.7z";
+        req = {};
+        req.archivePath = relArc;
+        req.action = UpdateAction::Add;
+        req.items = { sub + L"\\full.txt" };
+        req.compress.format = L"7z";
+        req.pathMode = UpdatePathMode::Relative;
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(relArc);
+        Check(ures.ok && FindEntry(listing.entries, L"full.txt") != nullptr, L"PathMode: Relative stores base name");
+
+        const std::wstring fullArc = root + L"\\full.7z";
+        req = {};
+        req.archivePath = fullArc;
+        req.action = UpdateAction::Add;
+        req.items = { sub + L"\\full.txt" };
+        req.compress.format = L"7z";
+        req.pathMode = UpdatePathMode::Full;
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(fullArc);
+        bool fullOk = false;
+        for (const auto& e : listing.entries)
+        {
+            if (e.path != L"full.txt" && e.path.size() > 8 && e.path.compare(e.path.size() - 8, 8, L"full.txt") == 0)
+            {
+                fullOk = true;
+            }
+        }
+        Check(ures.ok && listing.ok && fullOk, L"PathMode: Full keeps parent folders in the archive item path");
+
+        const std::wstring absArc = root + L"\\abs.7z";
+        req = {};
+        req.archivePath = absArc;
+        req.action = UpdateAction::Add;
+        req.items = { sub + L"\\full.txt" };
+        req.compress.format = L"7z";
+        req.pathMode = UpdatePathMode::Absolute;
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(absArc);
+        bool absOk = false;
+        for (const auto& e : listing.entries)
+        {
+            if (e.path != L"full.txt" && e.path.size() > 8 && e.path.compare(e.path.size() - 8, 8, L"full.txt") == 0)
+            {
+                absOk = true;
+            }
+        }
+        Check(ures.ok && listing.ok && absOk, L"PathMode: Absolute stores the full path tree");
+
+        // Core: solid block size, memory usage limit, shared-for-write (ADD-04/05/07).
+        const std::wstring optArc = root + L"\\opt.7z";
+        req = {};
+        req.archivePath = optArc;
+        req.action = UpdateAction::Add;
+        req.items = { work + L"\\a.txt" };
+        req.compress.format = L"7z";
+        req.compress.solidSize = L"16m";
+        req.compress.memUse = L"80%";
+        req.compress.compressSharedFiles = true;
+        ures = UpdateArchive(req, {});
+        listing = ListArchive(optArc);
+        Check(ures.ok && listing.ok && FindEntry(listing.entries, L"a.txt") != nullptr, L"Update: solidSize/memUse/compressSharedFiles accepted");
+
+        // Core: SFX mode (ADD-06) — uses the locally installed 7z.sfx when present.
+        const std::wstring sfxModule = L"C:\\Program Files\\7-Zip\\7z.sfx";
+        if (PathExists(sfxModule))
+        {
+            const std::wstring sfxArc = root + L"\\setup.exe";
+            req = {};
+            req.archivePath = sfxArc;
+            req.action = UpdateAction::Add;
+            req.items = { work + L"\\a.txt" };
+            req.compress.format = L"7z";
+            req.compress.sfxModule = sfxModule;
+            ures = UpdateArchive(req, {});
+            std::vector<std::uint8_t> head;
+            ReadBinary(sfxArc, head);
+            if (!ures.ok) std::fwprintf(stderr, L"  sfx error: %d %s\n", ures.exitCode, ures.errorMessage.c_str());
+            Check(ures.ok && head.size() > 2 && head[0] == 'M' && head[1] == 'Z', L"Update: SFX archive starts with the 7z.sfx module");
+        }
+        else
+        {
+            Check(true, L"Update: SFX test skipped (7z.sfx not installed)");
+        }
+        // Missing SFX module produces an error, not a crash.
+        req = {};
+        req.archivePath = root + L"\\bad_sfx.exe";
+        req.action = UpdateAction::Add;
+        req.items = { work + L"\\a.txt" };
+        req.compress.format = L"7z";
+        req.compress.sfxModule = root + L"\\missing_sfx_module.sfx";
+        ures = UpdateArchive(req, {});
+        Check(!ures.ok && !ures.errorMessage.empty(), L"Update: missing SFX module reported");
+
+        // Core: delete-after-compressing via Add dialog options (ADD-08).
+        writeText(work + L"\\move_me.txt", "move-content");
+        const std::wstring moveArc = root + L"\\move_opts.7z";
+        req = {};
+        req.archivePath = moveArc;
+        req.action = UpdateAction::Add;
+        req.items = { work + L"\\move_me.txt" };
+        req.compress.format = L"7z";
+        req.deleteAfterCompressing = true;
+        ures = UpdateArchive(req, {});
+        Check(ures.ok && PathExists(moveArc) && !PathExists(work + L"\\move_me.txt"), L"Update: deleteAfterCompressing through UpdateRequest");
+    }
+
     // ---- archive update: create / add / update / delete / rename / volumes / encryption ----
     {
         const std::wstring work = root + L"\\work";

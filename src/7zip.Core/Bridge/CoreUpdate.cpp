@@ -650,20 +650,66 @@ namespace SevenZip::Core
             const std::wstring formatLower = ToLowerCopy(compress.format);
 
             CUpdateOptions options;
-            options.PathMode = NWildcard::k_RelatPath;
+            switch (request.pathMode)
+            {
+            case UpdatePathMode::Full:
+                options.PathMode = NWildcard::k_FullPath;
+                break;
+            case UpdatePathMode::Absolute:
+                options.PathMode = NWildcard::k_AbsPath;
+                break;
+            case UpdatePathMode::Relative:
+            default:
+                options.PathMode = NWildcard::k_RelatPath;
+                break;
+            }
             options.UpdateArchiveItself = true;
             options.DeleteAfterCompressing = request.deleteAfterCompressing;
+            options.OpenShareForWrite = compress.compressSharedFiles;
+            if (!compress.sfxModule.empty())
+            {
+                options.SfxMode = true;
+                options.SfxModule = ToSystemString(compress.sfxModule);
+            }
+            if (compress.storeSymLinks) options.SymLinks.SetTrueTrue();
+            if (compress.storeHardLinks) options.HardLinks.SetTrueTrue();
+            if (compress.storeAltStreams) options.AltStreams.SetTrueTrue();
+            if (compress.storeSecurity) options.NtSecurity.SetTrueTrue();
+            options.SetArcMTime = compress.setArcMTime;
+            options.PreserveATime = compress.preserveATime;
 
             options.Commands.Clear();
             CUpdateArchiveCommand command;
             switch (request.action)
             {
             case UpdateAction::Add:
-                command.ActionSet = NUpdateArchive::k_ActionSet_Add;
-                break;
             case UpdateAction::Update:
-                command.ActionSet = NUpdateArchive::k_ActionSet_Update;
+            {
+                // The Add dialog's "Update mode" selects the action set directly.
+                // Without an explicit mode keep the historical defaults:
+                // Add -> k_ActionSet_Add, Update -> k_ActionSet_Update.
+                if (request.updateMode == UpdateMode::UpdateAndAdd)
+                {
+                    command.ActionSet = NUpdateArchive::k_ActionSet_Update;
+                }
+                else if (request.updateMode == UpdateMode::FreshenExisting)
+                {
+                    command.ActionSet = NUpdateArchive::k_ActionSet_Fresh;
+                }
+                else if (request.updateMode == UpdateMode::Synchronize)
+                {
+                    command.ActionSet = NUpdateArchive::k_ActionSet_Sync;
+                }
+                else if (request.action == UpdateAction::Update)
+                {
+                    command.ActionSet = NUpdateArchive::k_ActionSet_Update;
+                }
+                else
+                {
+                    command.ActionSet = NUpdateArchive::k_ActionSet_Add;
+                }
                 break;
+            }
             case UpdateAction::Delete:
                 command.ActionSet = NUpdateArchive::k_ActionSet_Delete;
                 break;
@@ -712,13 +758,22 @@ namespace SevenZip::Core
             {
                 addProperty(L"fb", compress.wordSize);
             }
-            if (compress.solid == 0)
+            if (!compress.solidSize.empty())
+            {
+                // A solid block size (e.g. "64m" or "off") overrides the on/off switch.
+                addProperty(L"s", compress.solidSize);
+            }
+            else if (compress.solid == 0)
             {
                 addProperty(L"s", L"off");
             }
             else if (compress.solid == 1)
             {
                 addProperty(L"s", L"on");
+            }
+            if (!compress.memUse.empty())
+            {
+                addProperty(L"memuse", compress.memUse);
             }
             if (compress.threads == 0)
             {

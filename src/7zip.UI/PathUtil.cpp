@@ -2,6 +2,11 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <cstring>
+
+#include <windows.h>
+#include <commdlg.h>
+#pragma comment(lib, "comdlg32.lib")
 
 namespace SevenZip::UI
 {
@@ -162,5 +167,48 @@ namespace SevenZip::UI
             parts.push_back(current);
         }
         return parts;
+    }
+
+    std::wstring ShowSaveFileDialog(const std::wstring& initialPath, const std::wstring& filterLabel, const std::wstring& filterPattern)
+    {
+        wchar_t fileBuffer[32768]{};
+        if (!initialPath.empty())
+        {
+            ::wcsncpy_s(fileBuffer, initialPath.c_str(), _TRUNCATE);
+        }
+
+        std::wstring pattern = filterPattern.empty() ? L"*.*" : filterPattern;
+        std::wstring filter = (filterLabel.empty() ? std::wstring(L"Archive") : filterLabel) + L" (" + pattern + L")";
+        filter.push_back(L'\0');
+        filter += pattern;
+        filter.push_back(L'\0');
+        filter += L"All files (*.*)";
+        filter.push_back(L'\0');
+        filter += L"*.*";
+        filter.push_back(L'\0');
+        filter.push_back(L'\0');
+
+        std::wstring ext = pattern;
+        if (!ext.empty() && ext[0] == L'*') ext.erase(0, 1);
+        while (!ext.empty() && ext[0] == L'.') ext.erase(0, 1);
+
+        OPENFILENAMEW ofn{};
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = ::GetActiveWindow();
+        if (ofn.hwndOwner == nullptr)
+        {
+            ofn.hwndOwner = ::GetForegroundWindow();
+        }
+        ofn.lpstrFilter = filter.c_str();
+        ofn.nFilterIndex = 1;
+        ofn.lpstrFile = fileBuffer;
+        ofn.nMaxFile = static_cast<DWORD>(std::size(fileBuffer));
+        ofn.lpstrDefExt = ext.empty() ? nullptr : ext.c_str();
+        ofn.Flags = OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (::GetSaveFileNameW(&ofn))
+        {
+            return std::wstring(fileBuffer);
+        }
+        return {};
     }
 }

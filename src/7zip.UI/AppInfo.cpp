@@ -6,6 +6,6 @@ namespace SevenZip::UI
 {
     std::wstring GetAboutText()
     {
-        return L"7-Zip " + SevenZip::Core::Get7ZipVersion() + L" (WinUI 3)";
+        return L"7zip-WinUI " + SevenZip::Core::Get7ZipVersion();
     }
 }

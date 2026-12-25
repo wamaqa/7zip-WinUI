@@ -219,6 +219,23 @@ namespace SevenZip::Core
         std::wstring value;
     };
 
+    // 7-Zip's "Update mode" (Add dialog). Maps to NUpdateArchive action sets.
+    enum class UpdateMode
+    {
+        AddAndReplace = 0, // add and replace files (k_ActionSet_Add)
+        UpdateAndAdd,      // update and add files (k_ActionSet_Update)
+        FreshenExisting,   // freshen existing files only (k_ActionSet_Fresh)
+        Synchronize,       // synchronize archive contents (k_ActionSet_Sync)
+    };
+
+    // How disk paths are stored inside the archive ("Path mode" in the Add dialog).
+    enum class UpdatePathMode
+    {
+        Relative = 0, // relative to the selected items' parent folder (default)
+        Full,         // keep the drive prefix and the whole path (k_FullPath)
+        Absolute,     // absolute path tree in the archive (k_AbsPath, "full path mode")
+    };
+
     // Compression settings for creating/updating archives.
     // The convenience fields are translated into 7-Zip method properties; raw
     // `properties` are appended afterwards (so command-line -m switches win).
@@ -230,7 +247,10 @@ namespace SevenZip::Core
         std::wstring dictionarySize;   // e.g. "16m", "64m" (property "d")
         std::wstring wordSize;         // e.g. "64" (property "fb")
         int solid = -1;                // -1 default, 0 = off, 1 = on (property "s", 7z)
+        std::wstring solidSize;        // solid block size, e.g. "64m" or "off" (property "s"); overrides `solid`
         int threads = -1;              // -1 default, 0 = off (single-thread), >0 = thread count (property "mt")
+        std::wstring memUse;           // memory usage limit, e.g. "80%" or "2g" (property "memuse")
+        bool compressSharedFiles = false; // -ssw: open source files for shared write (OpenShareForWrite)
         bool encryptHeaders = false;   // 7z header encryption (property "he" = on)
         bool zipAes = false;           // zip AES-256 encryption (property "em" = AES256)
         std::wstring password;
@@ -238,6 +258,16 @@ namespace SevenZip::Core
         bool askPassword = false;      // prompt for a password when the handler needs one
         std::vector<std::uint64_t> volumeSizes; // -v sizes in bytes
         std::vector<CompressProperty> properties; // raw method properties
+        // SFX mode: path to the SFX module (e.g. 7z.sfx). Non-empty enables SFX creation.
+        // When SFX mode is used the archive path should end with ".exe".
+        std::wstring sfxModule;
+        // Extra archive options from the Add dialog's "Options" dialog.
+        bool storeSymLinks = false;    // store symbolic links (7z)
+        bool storeHardLinks = false;   // store hard links (7z)
+        bool storeAltStreams = false;  // store alternate data streams (7z)
+        bool storeSecurity = false;    // store NTFS security (7z)
+        bool setArcMTime = false;      // set archive time to latest file time
+        bool preserveATime = false;    // do not change source files' last access time
     };
 
     struct RenamePair
@@ -259,6 +289,9 @@ namespace SevenZip::Core
         bool wildcardItems = true;
         // Delete successfully archived disk source files afterwards (move into archive).
         bool deleteAfterCompressing = false;
+        // Update mode (Add/Update actions) and archive path mode.
+        UpdateMode updateMode = UpdateMode::AddAndReplace;
+        UpdatePathMode pathMode = UpdatePathMode::Relative;
         CompressOptions compress;
     };
 

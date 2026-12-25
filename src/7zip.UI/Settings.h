@@ -44,6 +44,9 @@ namespace SevenZip::UI
 
         // Recent archives/files (most recent first).
         std::vector<std::wstring> recentFiles;
+
+        // Recently used archive names in the Add to archive dialog (ADD-01, most recent first).
+        std::vector<std::wstring> archiveHistory;
     };
 
     // Flat JSON serialization (UTF-16 std::wstring).
@@ -58,6 +61,9 @@ namespace SevenZip::UI
 
     // Inserts a path at the front of recentFiles (de-duplicated, maxEntries limit).
     void AddRecentFile(AppSettings& settings, const std::wstring& path, std::size_t maxEntries = 15);
+
+    // Inserts an archive name at the front of archiveHistory (de-duplicated, maxEntries limit).
+    void AddArchiveHistory(AppSettings& settings, const std::wstring& path, std::size_t maxEntries = 20);
 
     // Clamps/normalizes loaded values into valid ranges.
     void NormalizeSettings(AppSettings& settings);

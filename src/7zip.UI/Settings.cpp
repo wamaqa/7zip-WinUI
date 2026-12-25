@@ -297,6 +297,7 @@ namespace SevenZip::UI
                             std::wstring item;
                             if (!ParseString(item)) return false;
                             if (key == L"recentFiles") settings.recentFiles.push_back(std::move(item));
+                            else if (key == L"archiveHistory") settings.archiveHistory.push_back(std::move(item));
                         }
                         else
                         {
@@ -350,6 +351,10 @@ namespace SevenZip::UI
         {
             settings.recentFiles.resize(15);
         }
+        if (settings.archiveHistory.size() > 20)
+        {
+            settings.archiveHistory.resize(20);
+        }
     }
 
     std::wstring SerializeSettings(const AppSettings& settings)
@@ -402,6 +407,15 @@ namespace SevenZip::UI
             if (i != 0) json += L", ";
             json += L"\"";
             json += EscapeJson(settings.recentFiles[i]);
+            json += L"\"";
+        }
+        json += L"],\r\n";
+        json += L"  \"archiveHistory\": [";
+        for (size_t i = 0; i < settings.archiveHistory.size(); ++i)
+        {
+            if (i != 0) json += L", ";
+            json += L"\"";
+            json += EscapeJson(settings.archiveHistory[i]);
             json += L"\"";
         }
         json += L"]\r\n}\r\n";
@@ -514,6 +528,24 @@ namespace SevenZip::UI
         if (files.size() > maxEntries)
         {
             files.resize(maxEntries);
+        }
+    }
+
+    void AddArchiveHistory(AppSettings& settings, const std::wstring& path, std::size_t maxEntries)
+    {
+        if (path.empty())
+        {
+            return;
+        }
+        auto& history = settings.archiveHistory;
+        history.erase(std::remove_if(history.begin(), history.end(), [&path](const std::wstring& item)
+        {
+            return EqualsNoCase(item, path);
+        }), history.end());
+        history.insert(history.begin(), path);
+        if (history.size() > maxEntries)
+        {
+            history.resize(maxEntries);
         }
     }
 }

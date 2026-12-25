@@ -4,6 +4,6 @@
 
 namespace SevenZip::UI
 {
-    // Returns a short "7-Zip <version> (WinUI)" string for display in the shell.
+    // Returns a short "7zip-WinUI <version>" string for display in the shell.
     std::wstring GetAboutText();
 }

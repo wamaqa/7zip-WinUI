@@ -37,7 +37,7 @@ namespace SevenZip::UI
         case UiString::TooltipExtract: return zh ? L"将所选项目（或全部）解压到文件夹" : L"Extract selected items (or all) to a folder";
         case UiString::TooltipTest: return zh ? L"测试压缩包" : L"Test the archive";
         case UiString::TooltipAdd: return zh ? L"将所选项目添加到压缩包" : L"Add selected items to an archive";
-        case UiString::TooltipAbout: return zh ? L"关于 7-Zip" : L"About 7-Zip";
+        case UiString::TooltipAbout: return zh ? L"关于 7zip-WinUI" : L"About 7zip-WinUI";
         case UiString::TooltipSettings: return zh ? L"设置" : L"Settings";
         case UiString::PlaceholderPath: return zh ? L"输入路径或压缩包" : L"Path or archive";
         case UiString::PlaceholderDrives: return zh ? L"驱动器" : L"Drives";
@@ -133,8 +133,8 @@ namespace SevenZip::UI
         case UiString::SubtitleTestingArchive: return zh ? L"正在测试压缩包" : L"Testing archive";
         case UiString::SubtitleHashing: return zh ? L"正在计算哈希" : L"Hashing";
         case UiString::ButtonOpenFolderGui: return zh ? L"打开文件夹" : L"Open folder";
-        case UiString::AboutTitle: return zh ? L"关于 7-Zip" : L"About 7-Zip";
-        case UiString::AboutSubtitle: return zh ? L"7-Zip 文件管理器 (WinUI 3)" : L"7-Zip File Manager (WinUI 3)";
+        case UiString::AboutTitle: return zh ? L"关于 7zip-WinUI" : L"About 7zip-WinUI";
+        case UiString::AboutSubtitle: return zh ? L"7zip-WinUI 文件管理器 (WinUI 3)" : L"7zip-WinUI File Manager (WinUI 3)";
         case UiString::AboutDescription: return zh ? L"基于 7-Zip 压缩核心的 WinUI 3 重写版本。" : L"A WinUI 3 rewrite powered by the 7-Zip compression core.";
         case UiString::AboutLicense: return zh ? L"7-Zip 是遵循 GNU LGPL 的自由软件；RAR 解压代码受 UnRAR 限制条款约束。" : L"7-Zip is free software distributed under the GNU LGPL. The UnRAR restriction applies to RAR decompression code.";
         case UiString::StatusCompleted: return zh ? L"已完成" : L"Completed";

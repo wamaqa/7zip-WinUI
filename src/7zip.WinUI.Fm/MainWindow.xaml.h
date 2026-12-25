@@ -82,6 +82,19 @@ namespace winrt::SevenZip::Fm::implementation
         void OnSettingsClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnSettingsOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnSettingsCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        // Add to archive dialog extras (ADD-01..ADD-11)
+        void OnArchiveBrowseClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnArchiveHistoryChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnCompressOptionChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnCompressOptionTextChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const&);
+        void OnCompressCheckChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnSfxCheckChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnShowPasswordChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnCompressOptionsClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnCompressOptionsOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnCompressOptionsCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnCompressHelpClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnCompressHelpCloseClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
 
     private:
         struct Location
@@ -225,6 +238,7 @@ namespace winrt::SevenZip::Fm::implementation
         void ApplyLanguage();
         void ApplyLanguageToCompressDialog();
         void ApplyWindowSizeFromSettings();
+        void CenterWindowOnScreen();
         void InitializeTaskbar();
         void SetupKeyboardAccelerators();
         void AddRecentFileAndSave(const std::wstring& path);
@@ -242,6 +256,12 @@ namespace winrt::SevenZip::Fm::implementation
         void RefreshCompressFormatUi(bool updateExtension);
         void ShowCompressError(const std::wstring& message);
         std::vector<std::wstring> CurrentSelectionLocalPaths();
+
+        bool ReadCompressSettingsFromUi(UI::CompressSettings& settings, std::wstring& error);
+        void UpdateCompressMemoryEstimate();
+        void RefreshCompressHistoryUi();
+        void RefreshCompressLocalizedLists();
+        void RefreshCompressEncryptionUi(const UI::CompressFormatInfo& format, bool resetSelection);
 
         void PromptInput(std::wstring title, std::wstring hint, std::wstring initial, std::function<void(bool, std::wstring)> callback);
         void FinishInput(bool ok, const std::wstring& text);
@@ -300,6 +320,8 @@ namespace winrt::SevenZip::Fm::implementation
         std::vector<std::wstring> m_compressSources;
         std::wstring m_compressCurrentExt;
         bool m_compressFormatInitializing = false;
+        bool m_compressUpdating = false;
+        bool m_compressSfxAvailable = false;
         std::function<void(bool, std::wstring)> m_inputCallback;
 
         std::shared_ptr<PasswordPromptRequest> m_pendingPassword;

@@ -414,7 +414,7 @@ namespace
         auto mixedOpenable = MakeSelection({ Item(L"C:\\data\\a.zip"), Item(L"C:\\data\\b.docx") });
         Check(GetState(CommandId::ExtractHere, mixedOpenable) == CommandState::Enabled, L"State: selection of archive candidates allows extract");
 
-        CheckEq(GetTitle(CommandId::Root, singleArchive, Language::English), L"7-Zip", L"Title EN: root");
+        CheckEq(GetTitle(CommandId::Root, singleArchive, Language::English), L"7zip-WinUI", L"Title EN: root");
         CheckEq(GetTitle(CommandId::OpenArchive, singleArchive, Language::English), L"Open archive", L"Title EN: open archive");
         CheckEq(GetTitle(CommandId::OpenAsGroup, singleArchive, Language::English), L"Open archive", L"Title EN: open-as group");
         CheckEq(GetTitle(CommandId::ExtractFiles, singleArchive, Language::English), L"Extract files...", L"Title EN: extract files");
@@ -593,7 +593,7 @@ namespace
         LPWSTR rootTitleValue = nullptr;
         const HRESULT rootTitleHr = root->GetTitle(nullptr, &rootTitleValue);
         const StringCallResult rootTitle = TakeStringResult(rootTitleHr, rootTitleValue);
-        Check(SatisfiesStringContract(rootTitle) && rootTitle.text == L"7-Zip", L"ShellExt COM: root title string contract");
+        Check(SatisfiesStringContract(rootTitle) && rootTitle.text == L"7zip-WinUI", L"ShellExt COM: root title string contract");
         LPWSTR tooltip = nullptr;
         const HRESULT rootTooltipHr = root->GetToolTip(nullptr, &tooltip);
         const StringCallResult rootTooltip = TakeStringResult(rootTooltipHr, tooltip);

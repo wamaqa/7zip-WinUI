@@ -291,7 +291,7 @@ python build\gen_sevenzip_sources.py
   - 图标：`FM\..\Assets\7zip.ico`（或 `FM\Assets\7zip.ico`），找不到图标时 `GetIcon` 返回 `S_OK` + 分配的空字符串（不能返回 `S_FALSE`/空指针）。
   - 启动：`ResolveExecutable` 在 DLL 所在目录解析 `7zFM.exe` 与 `..\Gui\7zG.exe`，通过 `ShellExecuteExW`（`SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS`）启动；未找到时回退到清单声明的执行别名。所有 COM 方法带 `try/catch` 返回 `E_FAIL`。
   - 列表文件：`Invoke` 发现 item 路径总长 > 8000 时写临时 UTF-16LE 列表文件（BOM 开头），以 `-i@<file>` 重建命令；工作线程等待子进程结束（最多 60 秒）后删除列表文件。
-- **清单与注册**：`Package.appxmanifest` 中 `com:SurrogateServer` 注册 `FM\7zipShellExt.dll`（STA），`desktop4:windows.fileExplorerContextMenus` 下只声明 `desktop5:ItemType` `*` 与 `Directory`（`*` 已覆盖所有文件；不要再并列声明 `.zip`/`.7z` 等扩展名，否则同一文件命中多个 ItemType，资源管理器会显示两个 “7-Zip” 子菜单）。不写经典注册表项。
+- **清单与注册**：`Package.appxmanifest` 中 `com:SurrogateServer` 注册 `FM\7zipShellExt.dll`（STA），`desktop4:windows.fileExplorerContextMenus` 下只声明 `desktop5:ItemType` `*` 与 `Directory`（`*` 已覆盖所有文件；不要再并列声明 `.zip`/`.7z` 等扩展名，否则同一文件命中多个 ItemType，资源管理器会显示两个 “7zip-WinUI” 子菜单）。不写经典注册表项。
 - **zip 的文件夹标志**：资源管理器会把可浏览的归档文件（如 `.zip`）标记为 `SFGAO_FOLDER`；`LoadSelection` 对存在的本地路径改用 `GetFileAttributesW` 的 `FILE_ATTRIBUTE_DIRECTORY` 判定是否目录，虚拟项才回退到 `SFGAO_FOLDER`，否则 zip 的打开/解压/测试项会被当成文件夹而隐藏。
 
 ### 8.2 新增菜单命令的步骤
@@ -387,7 +387,7 @@ python build\gen_sevenzip_sources.py
 | 覆盖提示/密码提示卡死 | 工作线程调用阻塞提示时 UI 线程必须空闲；不要在 UI 线程直接调用 `Core::ExtractArchive/UpdateArchive` 或 `PromptPasswordBlocking`。 |
 | UI 关闭时崩溃/卡住 | 检查 `OnClosed` 是否取消并等待所有服务、解析待决提示、置 `m_alive=false`；回调入队 lambda 必须先检查 `m_alive`。 |
 | ShellExt 测试进程挂起/崩溃 | 测试中不要 `FreeLibrary` 仍在使用的 DLL；`Next` 调用传入的数组容量必须 ≥ `celt`；测试按 `_DEBUG` 选择 Debug/Release DLL 目录（Release 工程未定义 `NDEBUG`）。 |
-| Explorer 右键（7-Zip 子菜单）卡死/崩溃 | `GetTitle/GetToolTip/GetIcon` 返回 `S_FALSE`/`S_OK` 时输出字符串必须非空指针（空串也要 `SHStrDupW` 分配），否则 Windows.UI.FileExplorer 会对 `nullptr` 调 `wcslen`（崩溃偏移 0x8043）；`DllCanUnloadNow` 必须在所有 COM 对象释放后才返回 `S_OK`；`Invoke` 不要在调用线程同步 `ShellExecuteEx`。详见 [ARCHITECTURE.md](ARCHITECTURE.md) 第 7 节。 |
+| Explorer 右键（7zip-WinUI 子菜单）卡死/崩溃 | `GetTitle/GetToolTip/GetIcon` 返回 `S_FALSE`/`S_OK` 时输出字符串必须非空指针（空串也要 `SHStrDupW` 分配），否则 Windows.UI.FileExplorer 会对 `nullptr` 调 `wcslen`（崩溃偏移 0x8043）；`DllCanUnloadNow` 必须在所有 COM 对象释放后才返回 `S_OK`；`Invoke` 不要在调用线程同步 `ShellExecuteEx`。详见 [ARCHITECTURE.md](ARCHITECTURE.md) 第 7 节。 |
 | 中文界面未生效 | 确认 `settings.json` 的 `language` 与系统语言；7zFM 设置确认后立即刷新，7zG 在下次启动读取；检查对应控件是否在 `ApplyLanguage` 中赋值。 |
 | 开发者证书/签名失败 | Subject 必须为 `CN=SevenZipWinUI`；证书需在 `TrustedPeople`（必要时 `Root`）受信任；用 `msbuild ... -p:PackageCertificateKeyFile=<pfx> -p:PackageCertificatePassword=<pwd>` 重新构建签名的 MSIX；确认 Windows Kits `signtool.exe` 存在。 |
 

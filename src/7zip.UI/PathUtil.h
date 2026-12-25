@@ -18,4 +18,9 @@ namespace SevenZip::UI
 
     // Splits an archive-internal path ("a\b\c.txt") into components.
     std::vector<std::wstring> SplitArchivePath(const std::wstring& path);
+
+    // Native "Save As" dialog (GetSaveFileNameW). Returns the chosen path or an
+    // empty string when the user cancels. Used by the Add to archive dialog's
+    // browse button. filterPattern examples: "*.7z", "*.*".
+    std::wstring ShowSaveFileDialog(const std::wstring& initialPath, const std::wstring& filterLabel, const std::wstring& filterPattern);
 }

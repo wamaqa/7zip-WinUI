@@ -637,7 +637,7 @@ namespace SevenZip::ShellExt
         const bool zh = (language == Language::Chinese);
         switch (id)
         {
-        case CommandId::Root: return L"7-Zip";
+        case CommandId::Root: return L"7zip-WinUI";
         case CommandId::OpenArchive:
         case CommandId::OpenAsGroup: return zh ? L"打开压缩包" : L"Open archive";
         case CommandId::OpenAsAll: return L"*";
@@ -698,8 +698,8 @@ namespace SevenZip::ShellExt
         const bool zh = (language == Language::Chinese);
         switch (id)
         {
-        case CommandId::Root: return zh ? L"7-Zip 文件管理与压缩工具" : L"7-Zip file manager and archive tools";
-        case CommandId::OpenArchive: return zh ? L"在 7-Zip 文件管理器中打开压缩包" : L"Open the archive in 7-Zip File Manager";
+        case CommandId::Root: return zh ? L"7zip-WinUI 文件管理与压缩工具" : L"7zip-WinUI file manager and archive tools";
+        case CommandId::OpenArchive: return zh ? L"在 7zip-WinUI 中打开压缩包" : L"Open the archive in 7zip-WinUI";
         case CommandId::OpenAsGroup: return zh ? L"以指定类型打开压缩包" : L"Open the archive as a specific type";
         case CommandId::ExtractFiles: return zh ? L"显示解压对话框" : L"Show the extract dialog";
         case CommandId::ExtractHere: return zh ? L"将压缩包解压到其所在文件夹" : L"Extract the archive to its folder";

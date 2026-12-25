@@ -41,6 +41,19 @@ namespace winrt::SevenZip::Gui::implementation
         void OnRootKeyDown(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const&);
         void OnAddDialogOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnAddDialogCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogBrowseClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogHistoryChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnAddDialogFormatChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnAddDialogOptionChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const&);
+        void OnAddDialogOptionTextChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const&);
+        void OnAddDialogCheckChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogSfxCheckChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogShowPasswordChanged(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogOptionsClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogOptionsOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogOptionsCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogHelpClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogHelpCloseClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnExtractDialogOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnExtractDialogCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
 
@@ -89,6 +102,12 @@ namespace winrt::SevenZip::Gui::implementation
         // -ad dialogs (Add to archive / Extract files...).
         void ShowAddDialog(Core::UpdateRequest request, const std::wstring& initialFormat, bool appendExtension);
         void ShowExtractDialog(Core::ExtractRequest request);
+        // Add to archive dialog helpers.
+        void RefreshAddDialogFormatUi(bool updateExtension);
+        void RefreshAddDialogEncryptionUi(const UI::CompressFormatInfo& format, bool resetSelection);
+        void RefreshAddDialogHistoryUi();
+        void UpdateAddDialogMemoryEstimate();
+        bool ReadAddDialogSettings(UI::CompressSettings& settings, std::wstring& error);
         void ShowProgressUi(std::wstring subtitle, const std::wstring& archivePath, bool isUpdateOperation);
         void UpdateProgressUi(const Core::UpdateProgress& progress);
         void OnUpdateDone(const Core::UpdateResult& result);
@@ -101,6 +120,7 @@ namespace winrt::SevenZip::Gui::implementation
         void RefreshProgressView();
         void UpdateWindowTitle(int percent);
         void ResizeProgressWindow();
+        void CenterWindowOnScreen();
         std::wstring LocalizePhase(const std::wstring& phase) const;
 
         // Phase 3: hashing and benchmark
@@ -166,6 +186,9 @@ namespace winrt::SevenZip::Gui::implementation
         Core::UpdateRequest m_pendingAddRequest;
         Core::ExtractRequest m_pendingExtractRequest;
         bool m_pendingAddAppendExtension = false;
+        bool m_addDialogUpdating = false;
+        bool m_addSfxAvailable = false;
+        std::wstring m_addCurrentExt;
     };
 }
 

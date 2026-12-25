@@ -3,7 +3,7 @@
     x:Class="SevenZip.Gui.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="7-Zip">
+    Title="7zip-WinUI">
 
     <Grid x:Name="RootGrid" Background="Transparent">
         <Grid.RowDefinitions>
@@ -13,7 +13,7 @@
 
         <Border Grid.Row="0" Padding="20,12,20,8">
             <StackPanel Spacing="4">
-                <TextBlock x:Name="TitleText" Text="7-Zip" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="TitleText" Text="7zip-WinUI" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock x:Name="SubtitleText" Text="" Opacity="0.75" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -193,6 +193,175 @@
             <Border
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
+                Width="820"
+                MaxHeight="720"
+                Padding="24"
+                CornerRadius="8"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Spacing="2">
+                        <TextBlock x:Name="AddDialogTitle" Text="Add to archive" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <TextBlock x:Name="AddDialogInfo" Text="" Opacity="0.75" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="AddDialogArchiveLabel" Text="Archive" FontWeight="SemiBold" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="180" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="AddDialogArchiveBox" Grid.Column="0" PlaceholderText="Archive file name" />
+                                <Button x:Name="AddDialogBrowseButton" Grid.Column="1" Content="..." Click="OnAddDialogBrowseClick" ToolTipService.ToolTip="Browse for the archive file" />
+                                <ComboBox x:Name="AddDialogHistoryCombo" Grid.Column="2" HorizontalAlignment="Stretch" PlaceholderText="History" SelectionChanged="OnAddDialogHistoryChanged" />
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="AddDialogUpdateModeLabel" Text="Update mode" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogUpdateModeCombo" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="AddDialogPathModeLabel" Text="Path mode" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogPathModeCombo" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="AddDialogFormatLabel" Text="Archive format" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogFormatCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogFormatChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="AddDialogLevelLabel" Text="Compression level" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogLevelCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogOptionChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="AddDialogMethodLabel" Text="Method" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogMethodCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogOptionChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="AddDialogDictLabel" Text="Dictionary size (e.g. 16m)" FontWeight="SemiBold" />
+                                    <TextBox x:Name="AddDialogDictBox" PlaceholderText="auto" TextChanged="OnAddDialogOptionTextChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="AddDialogWordLabel" Text="Word size (e.g. 64)" FontWeight="SemiBold" />
+                                    <TextBox x:Name="AddDialogWordBox" PlaceholderText="auto" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="AddDialogThreadsLabel" Text="Threads" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogThreadsCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogOptionChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4">
+                                    <TextBlock x:Name="AddDialogVolumeLabel" Text="Split into volumes (e.g. 10m)" FontWeight="SemiBold" />
+                                    <TextBox x:Name="AddDialogVolumeBox" PlaceholderText="single file" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <TextBlock x:Name="AddDialogSolidSizeLabel" Text="Solid block size" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogSolidSizeCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogOptionChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="AddDialogMemUseLabel" Text="Memory usage limit" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="AddDialogMemUseCombo" HorizontalAlignment="Stretch" SelectionChanged="OnAddDialogOptionChanged" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="AddDialogMemoryText" Text="" TextWrapping="Wrap" Opacity="0.85" />
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="AddDialogEncryptCheck" Grid.Column="0" Content="Encrypt with password" VerticalAlignment="Bottom" Checked="OnAddDialogCheckChanged" Unchecked="OnAddDialogCheckChanged" />
+                                <PasswordBox x:Name="AddDialogPasswordBox" Grid.Column="1" PlaceholderText="Password" />
+                                <PasswordBox x:Name="AddDialogPasswordConfirmBox" Grid.Column="2" PlaceholderText="Confirm password" />
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="AddDialogHeaderEncCheck" Grid.Column="0" Content="Encrypt file names and headers (7z)" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AddDialogEncryptAlgoLabel" Text="Encryption method" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="AddDialogEncryptAlgoCombo" Width="150" />
+                                </StackPanel>
+                                <CheckBox x:Name="AddDialogShowPasswordCheck" Grid.Column="2" Content="Show password" Checked="OnAddDialogShowPasswordChanged" Unchecked="OnAddDialogShowPasswordChanged" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="20">
+                                <CheckBox x:Name="AddDialogSfxCheck" Content="Create SFX archive" Checked="OnAddDialogSfxCheckChanged" Unchecked="OnAddDialogSfxCheckChanged" />
+                                <CheckBox x:Name="AddDialogSharedCheck" Content="Compress shared files" />
+                                <CheckBox x:Name="AddDialogDeleteSourceCheck" Content="Delete files after compression" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="AddDialogParamsLabel" Text="Parameters (-m, space or semicolon separated)" FontWeight="SemiBold" />
+                            <TextBox x:Name="AddDialogParamsBox" PlaceholderText="e.g. fb=64 mc=24" />
+                            <TextBlock x:Name="AddDialogErrorText" Text="" Foreground="#C04040" TextWrapping="Wrap" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Grid Grid.Row="2" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="AddDialogOptionsButton" Grid.Column="0" Content="Options" Click="OnAddDialogOptionsClick" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Button x:Name="AddDialogHelpButton" Content="Help" Click="OnAddDialogHelpClick" />
+                            <Button x:Name="AddDialogOkButton" Content="OK" Click="OnAddDialogOkClick" Style="{StaticResource AccentButtonStyle}" />
+                            <Button x:Name="AddDialogCancelButton" Content="Cancel" Click="OnAddDialogCancelClick" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Add dialog "Options" sub-dialog -->
+        <Grid x:Name="AddOptionsOverlay" Grid.RowSpan="2" Background="#A0000000" Visibility="Collapsed">
+            <Border
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
                 Width="520"
                 Padding="24"
                 CornerRadius="8"
@@ -200,30 +369,41 @@
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1">
                 <StackPanel Spacing="10">
-                    <TextBlock x:Name="AddDialogTitle" Text="Add to archive" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="AddDialogArchiveLabel" Text="Archive" Opacity="0.75" />
-                    <TextBox x:Name="AddDialogArchiveBox" PlaceholderText="Archive file name" />
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock x:Name="AddDialogFormatLabel" Text="Archive format" />
-                            <ComboBox x:Name="AddDialogFormatCombo" HorizontalAlignment="Stretch" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock x:Name="AddDialogLevelLabel" Text="Compression level" />
-                            <ComboBox x:Name="AddDialogLevelCombo" HorizontalAlignment="Stretch" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="AddDialogPasswordLabel" Text="Password (optional)" />
-                    <PasswordBox x:Name="AddDialogPasswordBox" />
-                    <TextBlock x:Name="AddDialogInfo" Text="" Opacity="0.75" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AddOptionsTitle" Text="Options" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="AddOptionsNtfsLabel" Text="NTFS" FontWeight="SemiBold" />
+                    <CheckBox x:Name="AddOptSymLinksCheck" Content="Store symbolic links" />
+                    <CheckBox x:Name="AddOptHardLinksCheck" Content="Store hard links" />
+                    <CheckBox x:Name="AddOptAltStreamsCheck" Content="Store alternate data streams" />
+                    <CheckBox x:Name="AddOptSecurityCheck" Content="Store file security" />
+                    <TextBlock x:Name="AddOptionsTimeLabel" Text="Time" FontWeight="SemiBold" />
+                    <CheckBox x:Name="AddOptSetArcMTimeCheck" Content="Set archive time to latest file time" />
+                    <CheckBox x:Name="AddOptPreserveATimeCheck" Content="Do not change source files last access time" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button x:Name="AddDialogOkButton" Content="OK" Click="OnAddDialogOkClick" Style="{StaticResource AccentButtonStyle}" />
-                        <Button x:Name="AddDialogCancelButton" Content="Cancel" Click="OnAddDialogCancelClick" />
+                        <Button x:Name="AddOptionsOkButton" Content="OK" Click="OnAddDialogOptionsOkClick" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="AddOptionsCancelButton" Content="Cancel" Click="OnAddDialogOptionsCancelClick" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Add dialog Help overlay -->
+        <Grid x:Name="AddHelpOverlay" Grid.RowSpan="2" Background="#A0000000" Visibility="Collapsed">
+            <Border
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="640"
+                MaxHeight="580"
+                Padding="24"
+                CornerRadius="8"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="AddHelpTitle" Text="Add to Archive - Help" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="AddHelpText" Text="" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                    <Button x:Name="AddHelpCloseButton" Content="Close" HorizontalAlignment="Right" Click="OnAddDialogHelpCloseClick" />
                 </StackPanel>
             </Border>
         </Grid>

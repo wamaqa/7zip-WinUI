@@ -657,6 +657,14 @@ namespace winrt::SevenZip::Fm::implementation
         ApplyTheme();
         ApplyLanguage();
         ApplyWindowSizeFromSettings();
+        CenterWindowOnScreen();
+        RootGrid().Loaded([this, alive = m_alive](IInspectable const&, RoutedEventArgs const&)
+        {
+            if (alive->load())
+            {
+                CenterWindowOnScreen();
+            }
+        });
         SetupKeyboardAccelerators();
 
         PopulateDrives();
@@ -2182,7 +2190,7 @@ namespace winrt::SevenZip::Fm::implementation
         if (args.DataView().Contains(StandardDataFormats::StorageItems()))
         {
             args.AcceptedOperation(DataPackageOperation::Copy);
-            args.DragUIOverride().Caption(L"Open with 7-Zip");
+            args.DragUIOverride().Caption(L"Open with 7zip-WinUI");
         }
         else
         {
@@ -2331,6 +2339,97 @@ namespace winrt::SevenZip::Fm::implementation
         return paths;
     }
 
+    void MainWindow::RefreshCompressLocalizedLists()
+    {
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        auto fill = [zh](ComboBox const& combo, std::initializer_list<const wchar_t*> english, std::initializer_list<const wchar_t*> chinese)
+        {
+            const int previous = combo.SelectedIndex();
+            combo.Items().Clear();
+            auto en = english.begin();
+            auto cn = chinese.begin();
+            for (; en != english.end() && cn != chinese.end(); ++en, ++cn)
+            {
+                combo.Items().Append(winrt::box_value(H(zh ? *cn : *en)));
+            }
+            const int count = static_cast<int>(combo.Items().Size());
+            combo.SelectedIndex(previous >= 0 && previous < count ? previous : 0);
+        };
+
+        fill(UpdateModeCombo(),
+            { L"Add and replace files", L"Update and add files", L"Freshen existing files", L"Sync archive contents" },
+            { L"添加并替换文件", L"更新并添加文件", L"只刷新已存在的文件", L"同步压缩包内容" });
+        fill(PathModeCombo(),
+            { L"Relative paths", L"Full paths", L"Absolute paths" },
+            { L"相对路径", L"完整路径", L"绝对路径" });
+        fill(SolidSizeCombo(),
+            { L"Auto", L"Off", L"4m", L"16m", L"64m", L"256m", L"1g" },
+            { L"自动", L"关闭", L"4m", L"16m", L"64m", L"256m", L"1g" });
+        fill(MemUseCombo(),
+            { L"No limit", L"50%", L"75%", L"80%", L"90%", L"100%" },
+            { L"不限制", L"50%", L"75%", L"80%", L"90%", L"100%" });
+    }
+
+    void MainWindow::RefreshCompressHistoryUi()
+    {
+        const bool wasUpdating = m_compressUpdating;
+        m_compressUpdating = true;
+        ArchiveHistoryCombo().Items().Clear();
+        for (const auto& entry : m_settings.archiveHistory)
+        {
+            ArchiveHistoryCombo().Items().Append(winrt::box_value(H(entry)));
+        }
+        ArchiveHistoryCombo().SelectedIndex(-1);
+        m_compressUpdating = wasUpdating;
+    }
+
+    void MainWindow::RefreshCompressEncryptionUi(const UI::CompressFormatInfo& format, bool resetSelection)
+    {
+        std::wstring previous;
+        if (!resetSelection)
+        {
+            const int idx = EncryptAlgoCombo().SelectedIndex();
+            if (idx >= 0)
+            {
+                previous = ToStd(winrt::unbox_value_or<hstring>(EncryptAlgoCombo().SelectedItem(), L""));
+            }
+        }
+        EncryptAlgoCombo().Items().Clear();
+        if (format.supportsZipAes)
+        {
+            EncryptAlgoCombo().Items().Append(winrt::box_value(H(L"ZipCrypto")));
+            EncryptAlgoCombo().Items().Append(winrt::box_value(H(L"AES-256")));
+            int select = m_settings.compressZipAes ? 1 : 0;
+            if (EqualsNoCase(previous, L"ZipCrypto")) select = 0;
+            else if (EqualsNoCase(previous, L"AES-256")) select = 1;
+            EncryptAlgoCombo().SelectedIndex(select);
+        }
+        else if (format.supportsEncryption)
+        {
+            EncryptAlgoCombo().Items().Append(winrt::box_value(H(L"AES-256")));
+            EncryptAlgoCombo().SelectedIndex(0);
+        }
+        else
+        {
+            EncryptAlgoCombo().SelectedIndex(-1);
+        }
+
+        const Visibility encVisibility = format.supportsEncryption ? Visibility::Visible : Visibility::Collapsed;
+        LabelEncryptAlgo().Visibility(encVisibility);
+        EncryptAlgoCombo().Visibility(encVisibility);
+        EncryptAlgoCombo().IsEnabled(format.supportsEncryption);
+        ShowPasswordCheck().Visibility(encVisibility);
+        HeaderEncCheck().Visibility(format.supportsHeaderEncryption ? Visibility::Visible : Visibility::Collapsed);
+        if (!format.supportsEncryption)
+        {
+            EncryptCheck().IsChecked(false);
+        }
+        if (!format.supportsHeaderEncryption)
+        {
+            HeaderEncCheck().IsChecked(false);
+        }
+    }
+
     void MainWindow::StartCompressDialog(std::vector<std::wstring> sources)
     {
         if (m_inArchive)
@@ -2385,6 +2484,7 @@ namespace winrt::SevenZip::Fm::implementation
             }
         }
 
+        m_compressUpdating = true;
         m_compressFormatInitializing = true;
         FormatCombo().Items().Clear();
         for (const auto& format : formats)
@@ -2418,24 +2518,47 @@ namespace winrt::SevenZip::Fm::implementation
         }
         ThreadsCombo().SelectedIndex(threadsIndex);
 
+        RefreshCompressLocalizedLists();
+        UpdateModeCombo().SelectedIndex(0);
+        PathModeCombo().SelectedIndex(0);
+        SolidSizeCombo().SelectedIndex(0);
+        MemUseCombo().SelectedIndex(3); // 80% (7-Zip's auto memory limit)
+
         m_compressCurrentExt = UI::GetFormatExtension(formats[static_cast<size_t>(defaultFormatIndex)].id);
         ArchiveNameBox().Text(H(UI::JoinPath(m_location.path, baseName + m_compressCurrentExt)));
+        RefreshCompressHistoryUi();
         SolidCheck().IsChecked(m_settings.compressSolid);
         EncryptCheck().IsChecked(false);
         HeaderEncCheck().IsChecked(m_settings.compressEncryptHeaders);
-        ZipAesCheck().IsChecked(m_settings.compressZipAes);
         PasswordBox().Password(L"");
         PasswordConfirmBox().Password(L"");
+        PasswordBox().PasswordRevealMode(PasswordRevealMode::Hidden);
+        PasswordConfirmBox().PasswordRevealMode(PasswordRevealMode::Hidden);
+        ShowPasswordCheck().IsChecked(false);
         DictionaryBox().Text(L"");
         WordSizeBox().Text(L"");
         VolumeBox().Text(L"");
         AdvancedBox().Text(L"");
+        m_compressSfxAvailable = !UI::FindSfxModulePath().empty();
+        SfxCheck().IsChecked(false);
+        SharedFilesCheck().IsChecked(false);
+        DeleteSourceCheck().IsChecked(false);
+        CompressOptSymLinksCheck().IsChecked(false);
+        CompressOptHardLinksCheck().IsChecked(false);
+        CompressOptAltStreamsCheck().IsChecked(false);
+        CompressOptSecurityCheck().IsChecked(false);
+        CompressOptSetArcMTimeCheck().IsChecked(false);
+        CompressOptPreserveATimeCheck().IsChecked(false);
+        CompressOptionsOverlay().Visibility(Visibility::Collapsed);
+        CompressHelpOverlay().Visibility(Visibility::Collapsed);
         CompressErrorText().Text(L"");
         CompressErrorText().Visibility(Visibility::Collapsed);
         CompressTitle().Text(H(UI::GetUiString(UI::UiString::TitleAddToArchive, m_uiLanguage)));
         CompressSubtitle().Text(H(LocalizedItemCount(m_compressSources.size())));
 
+        m_compressUpdating = false;
         RefreshCompressFormatUi(false);
+        UpdateCompressMemoryEstimate();
         CompressOverlay().Visibility(Visibility::Visible);
         ArchiveNameBox().Focus(FocusState::Programmatic);
     }
@@ -2449,6 +2572,8 @@ namespace winrt::SevenZip::Fm::implementation
             return;
         }
         const auto& format = formats[static_cast<size_t>(index)];
+        const bool wasUpdating = m_compressUpdating;
+        m_compressUpdating = true;
 
         // Remember current method selection (by name) across format changes.
         std::wstring previousMethod;
@@ -2484,39 +2609,337 @@ namespace winrt::SevenZip::Fm::implementation
 
         SolidCheck().IsEnabled(format.supportsSolid);
         SolidCheck().IsChecked(format.supportsSolid);
-
-        HeaderEncCheck().Visibility(format.supportsHeaderEncryption ? Visibility::Visible : Visibility::Collapsed);
-        ZipAesCheck().Visibility(format.supportsZipAes ? Visibility::Visible : Visibility::Collapsed);
-        EncryptCheck().IsEnabled(format.supportsEncryption);
-        if (!format.supportsEncryption)
+        SolidSizeCombo().IsEnabled(format.supportsSolid);
+        if (!format.supportsSolid)
         {
-            EncryptCheck().IsChecked(false);
+            SolidSizeCombo().SelectedIndex(0);
         }
-        if (!format.supportsHeaderEncryption)
+
+        RefreshCompressEncryptionUi(format, false);
+
+        // SFX is only available for 7z and when 7z.sfx can be found next to the exe.
+        const bool sfxAllowed = (format.id == L"7z") && m_compressSfxAvailable;
+        SfxCheck().IsEnabled(sfxAllowed);
+        if (!sfxAllowed)
         {
-            HeaderEncCheck().IsChecked(false);
+            SfxCheck().IsChecked(false);
         }
 
         const std::wstring newExt = UI::GetFormatExtension(format.id);
         if (updateExtension)
         {
+            const bool sfxChecked = SfxCheck().IsChecked() != nullptr && SfxCheck().IsChecked().Value();
+            const std::wstring desiredExt = sfxChecked ? std::wstring(L".exe") : newExt;
             std::wstring name = ToStd(ArchiveNameBox().Text());
             if (!name.empty() && !m_compressCurrentExt.empty() && EndsWithNoCase(name, m_compressCurrentExt))
             {
-                name = name.substr(0, name.size() - m_compressCurrentExt.size()) + newExt;
+                name = name.substr(0, name.size() - m_compressCurrentExt.size()) + desiredExt;
                 ArchiveNameBox().Text(H(name));
             }
         }
         m_compressCurrentExt = newExt;
+        m_compressUpdating = wasUpdating;
+        UpdateCompressMemoryEstimate();
     }
 
     void MainWindow::OnCompressFormatChanged(IInspectable const&, SelectionChangedEventArgs const&)
     {
-        if (m_compressFormatInitializing)
+        if (m_compressFormatInitializing || m_compressUpdating)
         {
             return;
         }
         RefreshCompressFormatUi(true);
+    }
+
+    void MainWindow::OnCompressOptionChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (m_compressUpdating)
+        {
+            return;
+        }
+        UpdateCompressMemoryEstimate();
+    }
+
+    void MainWindow::OnCompressOptionTextChanged(IInspectable const&, TextChangedEventArgs const&)
+    {
+        if (m_compressUpdating)
+        {
+            return;
+        }
+        UpdateCompressMemoryEstimate();
+    }
+
+    void MainWindow::OnCompressCheckChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (m_compressUpdating)
+        {
+            return;
+        }
+        UpdateCompressMemoryEstimate();
+    }
+
+    void MainWindow::OnSfxCheckChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (m_compressUpdating)
+        {
+            return;
+        }
+        const auto& formats = UI::GetCompressFormats();
+        const int index = FormatCombo().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= formats.size())
+        {
+            return;
+        }
+        const std::wstring formatExt = UI::GetFormatExtension(formats[static_cast<size_t>(index)].id);
+        const bool checked = SfxCheck().IsChecked() != nullptr && SfxCheck().IsChecked().Value();
+        const std::wstring fromExt = checked ? formatExt : std::wstring(L".exe");
+        const std::wstring toExt = checked ? std::wstring(L".exe") : formatExt;
+        std::wstring name = ToStd(ArchiveNameBox().Text());
+        if (!name.empty())
+        {
+            if (EndsWithNoCase(name, fromExt))
+            {
+                name = name.substr(0, name.size() - fromExt.size()) + toExt;
+            }
+            else if (name.find(L'.') == std::wstring::npos || EndsWithNoCase(name, L".exe"))
+            {
+                name += toExt;
+            }
+            ArchiveNameBox().Text(H(name));
+        }
+        UpdateCompressMemoryEstimate();
+    }
+
+    void MainWindow::OnShowPasswordChanged(IInspectable const&, RoutedEventArgs const&)
+    {
+        const bool show = ShowPasswordCheck().IsChecked() != nullptr && ShowPasswordCheck().IsChecked().Value();
+        const PasswordRevealMode mode = show ? PasswordRevealMode::Visible : PasswordRevealMode::Hidden;
+        PasswordBox().PasswordRevealMode(mode);
+        PasswordConfirmBox().PasswordRevealMode(mode);
+    }
+
+    void MainWindow::OnArchiveHistoryChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (m_compressUpdating)
+        {
+            return;
+        }
+        const int index = ArchiveHistoryCombo().SelectedIndex();
+        if (index >= 0)
+        {
+            const auto item = winrt::unbox_value_or<hstring>(ArchiveHistoryCombo().SelectedItem(), L"");
+            if (!item.empty())
+            {
+                ArchiveNameBox().Text(item);
+            }
+        }
+    }
+
+    void MainWindow::OnArchiveBrowseClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        const auto& formats = UI::GetCompressFormats();
+        const int index = FormatCombo().SelectedIndex();
+        if (index < 0 || static_cast<size_t>(index) >= formats.size())
+        {
+            return;
+        }
+        const auto& format = formats[static_cast<size_t>(index)];
+        const bool sfx = SfxCheck().IsChecked() != nullptr && SfxCheck().IsChecked().Value();
+        const std::wstring pattern = sfx ? std::wstring(L"*.exe") : (L"*" + UI::GetFormatExtension(format.id));
+        const std::wstring chosen = UI::ShowSaveFileDialog(
+            ToStd(ArchiveNameBox().Text()),
+            m_uiLanguage == UI::UiLanguage::Chinese ? L"压缩包" : L"Archive",
+            pattern);
+        if (!chosen.empty())
+        {
+            ArchiveNameBox().Text(H(chosen));
+        }
+    }
+
+    void MainWindow::OnCompressOptionsClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        CompressOptionsOverlay().Visibility(Visibility::Visible);
+    }
+
+    void MainWindow::OnCompressOptionsOkClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        CompressOptionsOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    void MainWindow::OnCompressOptionsCancelClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        CompressOptionsOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    void MainWindow::OnCompressHelpClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        CompressHelpOverlay().Visibility(Visibility::Visible);
+    }
+
+    void MainWindow::OnCompressHelpCloseClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        CompressHelpOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    void MainWindow::UpdateCompressMemoryEstimate()
+    {
+        UI::CompressSettings settings;
+        std::wstring error;
+        ReadCompressSettingsFromUi(settings, error);
+        const UI::MemoryEstimate estimate = UI::EstimateCompressMemory(settings);
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        std::wstring text;
+        if (!estimate.known || estimate.compressBytes == 0)
+        {
+            text = zh ? L"压缩所需内存: ?    解压所需内存: ?" : L"Compress memory: ?    Decompress memory: ?";
+        }
+        else
+        {
+            text += zh ? L"压缩所需内存: " : L"Compress memory: ";
+            text += UI::FormatMemorySize(estimate.compressBytes);
+            const std::uint64_t ram = UI::GetSystemRamBytes();
+            if (ram > 0)
+            {
+                const int percent = settings.memUsePercent > 0 ? settings.memUsePercent : 80;
+                text += L" / " + UI::FormatMemorySize(ram / 100 * static_cast<std::uint64_t>(percent));
+                text += L" / " + UI::FormatMemorySize(ram);
+            }
+            text += zh ? L"    解压所需内存: " : L"    Decompress memory: ";
+            text += UI::FormatMemorySize(estimate.decompressBytes);
+        }
+        CompressMemoryText().Text(H(text));
+    }
+
+    bool MainWindow::ReadCompressSettingsFromUi(UI::CompressSettings& settings, std::wstring& error)
+    {
+        const auto& formats = UI::GetCompressFormats();
+        const int formatIndex = FormatCombo().SelectedIndex();
+        if (formatIndex < 0 || static_cast<size_t>(formatIndex) >= formats.size())
+        {
+            error = L"Select an archive format.";
+            return false;
+        }
+        const auto& format = formats[static_cast<size_t>(formatIndex)];
+        settings.format = format.id;
+
+        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
+        const int levelIndex = LevelCombo().SelectedIndex();
+        settings.level = (levelIndex >= 0 && levelIndex < static_cast<int>(std::size(kLevels))) ? kLevels[levelIndex] : 5;
+
+        if (format.supportsMethods)
+        {
+            const int methodIndex = MethodCombo().SelectedIndex();
+            if (methodIndex > 0 && static_cast<size_t>(methodIndex - 1) < format.methods.size())
+            {
+                settings.method = format.methods[static_cast<size_t>(methodIndex - 1)];
+            }
+        }
+        settings.dictionarySize = TrimText(ToStd(DictionaryBox().Text()));
+        settings.wordSize = TrimText(ToStd(WordSizeBox().Text()));
+
+        settings.solid = SolidCheck().IsChecked() != nullptr && SolidCheck().IsChecked().Value();
+        if (!format.supportsSolid)
+        {
+            settings.solid = false;
+        }
+        static const wchar_t* const kSolidSizes[] = { L"", L"off", L"4m", L"16m", L"64m", L"256m", L"1g" };
+        const int solidIndex = SolidSizeCombo().SelectedIndex();
+        if (format.supportsSolid && solidIndex >= 0 && solidIndex < static_cast<int>(std::size(kSolidSizes)))
+        {
+            const std::wstring value = kSolidSizes[solidIndex];
+            if (value == L"off")
+            {
+                settings.solid = false;
+                settings.solidSize.clear();
+            }
+            else if (!value.empty())
+            {
+                settings.solid = true;
+                settings.solidSize = value;
+            }
+        }
+
+        static const int kThreads[] = { -1, 1, 2, 4, 8, 16 };
+        const int threadsIndex = ThreadsCombo().SelectedIndex();
+        settings.threads = (threadsIndex >= 0 && threadsIndex < static_cast<int>(std::size(kThreads))) ? kThreads[threadsIndex] : -1;
+
+        static const int kMemUse[] = { 0, 50, 75, 80, 90, 100 };
+        const int memIndex = MemUseCombo().SelectedIndex();
+        settings.memUsePercent = (memIndex >= 0 && memIndex < static_cast<int>(std::size(kMemUse))) ? kMemUse[memIndex] : 80;
+
+        static const Core::UpdateMode kUpdateModes[] = {
+            Core::UpdateMode::AddAndReplace, Core::UpdateMode::UpdateAndAdd,
+            Core::UpdateMode::FreshenExisting, Core::UpdateMode::Synchronize };
+        const int updateIndex = UpdateModeCombo().SelectedIndex();
+        settings.updateMode = (updateIndex >= 0 && updateIndex < 4) ? kUpdateModes[updateIndex] : Core::UpdateMode::AddAndReplace;
+
+        static const Core::UpdatePathMode kPathModes[] = {
+            Core::UpdatePathMode::Relative, Core::UpdatePathMode::Full, Core::UpdatePathMode::Absolute };
+        const int pathIndex = PathModeCombo().SelectedIndex();
+        settings.pathMode = (pathIndex >= 0 && pathIndex < 3) ? kPathModes[pathIndex] : Core::UpdatePathMode::Relative;
+
+        settings.encryptHeaders = false;
+        settings.zipAes = false;
+        settings.passwordDefined = false;
+        settings.password.clear();
+        if (EncryptCheck().IsChecked() != nullptr && EncryptCheck().IsChecked().Value() && format.supportsEncryption)
+        {
+            const std::wstring password = ToStd(PasswordBox().Password());
+            const std::wstring confirm = ToStd(PasswordConfirmBox().Password());
+            if (password.empty())
+            {
+                error = L"Enter a password or clear the Encrypt option.";
+                return false;
+            }
+            if (password != confirm)
+            {
+                error = L"The passwords do not match.";
+                return false;
+            }
+            settings.encrypt = true;
+            settings.passwordDefined = true;
+            settings.password = password;
+            settings.encryptHeaders = format.supportsHeaderEncryption && HeaderEncCheck().IsChecked() != nullptr && HeaderEncCheck().IsChecked().Value();
+            if (format.supportsZipAes)
+            {
+                settings.zipAes = EncryptAlgoCombo().SelectedIndex() == 1; // AES-256 vs ZipCrypto
+            }
+            else
+            {
+                settings.zipAes = true;
+            }
+        }
+
+        settings.volumeSize = 0;
+        const std::wstring volumeText = TrimText(ToStd(VolumeBox().Text()));
+        if (!volumeText.empty())
+        {
+            std::uint64_t volumeSize = 0;
+            if (!UI::ParseSizeText(volumeText, volumeSize) || volumeSize == 0)
+            {
+                error = L"Invalid volume size: " + volumeText;
+                return false;
+            }
+            settings.volumeSize = volumeSize;
+        }
+
+        settings.advancedProperties = UI::ParseAdvancedProperties(ToStd(AdvancedBox().Text()));
+        settings.compressSharedFiles = SharedFilesCheck().IsChecked() != nullptr && SharedFilesCheck().IsChecked().Value();
+        settings.deleteAfterCompressing = DeleteSourceCheck().IsChecked() != nullptr && DeleteSourceCheck().IsChecked().Value();
+        settings.sfx = SfxCheck().IsChecked() != nullptr && SfxCheck().IsChecked().Value() && format.id == L"7z" && m_compressSfxAvailable;
+        settings.storeSymLinks = CompressOptSymLinksCheck().IsChecked() != nullptr && CompressOptSymLinksCheck().IsChecked().Value();
+        settings.storeHardLinks = CompressOptHardLinksCheck().IsChecked() != nullptr && CompressOptHardLinksCheck().IsChecked().Value();
+        settings.storeAltStreams = CompressOptAltStreamsCheck().IsChecked() != nullptr && CompressOptAltStreamsCheck().IsChecked().Value();
+        settings.storeSecurity = CompressOptSecurityCheck().IsChecked() != nullptr && CompressOptSecurityCheck().IsChecked().Value();
+        settings.setArcMTime = CompressOptSetArcMTimeCheck().IsChecked() != nullptr && CompressOptSetArcMTimeCheck().IsChecked().Value();
+        settings.preserveATime = CompressOptPreserveATimeCheck().IsChecked() != nullptr && CompressOptPreserveATimeCheck().IsChecked().Value();
+
+        if (settings.deleteAfterCompressing && settings.updateMode != Core::UpdateMode::AddAndReplace)
+        {
+            error = L"Delete files after compression is only supported in 'Add and replace files' mode.";
+            return false;
+        }
+        return true;
     }
 
     void MainWindow::ShowCompressError(const std::wstring& message)
@@ -2527,6 +2950,8 @@ namespace winrt::SevenZip::Fm::implementation
 
     void MainWindow::OnCompressCancelClick(IInspectable const&, RoutedEventArgs const&)
     {
+        CompressOptionsOverlay().Visibility(Visibility::Collapsed);
+        CompressHelpOverlay().Visibility(Visibility::Collapsed);
         CompressOverlay().Visibility(Visibility::Collapsed);
     }
 
@@ -2553,81 +2978,40 @@ namespace winrt::SevenZip::Fm::implementation
         archiveName = MakeFullPath(archiveName);
 
         UI::CompressSettings settings;
-        settings.format = format.id;
-
-        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
-        const int levelIndex = LevelCombo().SelectedIndex();
-        settings.level = (levelIndex >= 0 && levelIndex < static_cast<int>(std::size(kLevels))) ? kLevels[levelIndex] : 5;
-
-        if (format.supportsMethods)
+        std::wstring error;
+        if (!ReadCompressSettingsFromUi(settings, error))
         {
-            const int methodIndex = MethodCombo().SelectedIndex();
-            if (methodIndex > 0 && static_cast<size_t>(methodIndex - 1) < format.methods.size())
-            {
-                settings.method = format.methods[static_cast<size_t>(methodIndex - 1)];
-            }
-        }
-        settings.dictionarySize = TrimText(ToStd(DictionaryBox().Text()));
-        settings.wordSize = TrimText(ToStd(WordSizeBox().Text()));
-        settings.solid = SolidCheck().IsChecked() != nullptr && SolidCheck().IsChecked().Value();
-        if (!format.supportsSolid)
-        {
-            settings.solid = false;
+            ShowCompressError(error);
+            return;
         }
 
-        static const int kThreads[] = { -1, 1, 2, 4, 8, 16 };
-        const int threadsIndex = ThreadsCombo().SelectedIndex();
-        settings.threads = (threadsIndex >= 0 && threadsIndex < static_cast<int>(std::size(kThreads))) ? kThreads[threadsIndex] : -1;
-
-        if (EncryptCheck().IsChecked() != nullptr && EncryptCheck().IsChecked().Value())
+        if (settings.sfx && !EndsWithNoCase(archiveName, L".exe"))
         {
-            const std::wstring password = ToStd(PasswordBox().Password());
-            const std::wstring confirm = ToStd(PasswordConfirmBox().Password());
-            if (password.empty())
+            const std::wstring formatExt = UI::GetFormatExtension(format.id);
+            if (EndsWithNoCase(archiveName, formatExt))
             {
-                ShowCompressError(L"Enter a password or clear the Encrypt option.");
-                return;
+                archiveName = archiveName.substr(0, archiveName.size() - formatExt.size());
             }
-            if (password != confirm)
-            {
-                ShowCompressError(L"The passwords do not match.");
-                return;
-            }
-            settings.encrypt = true;
-            settings.passwordDefined = true;
-            settings.password = password;
-            settings.encryptHeaders = HeaderEncCheck().IsChecked() != nullptr && HeaderEncCheck().IsChecked().Value();
-            settings.zipAes = ZipAesCheck().IsChecked() != nullptr && ZipAesCheck().IsChecked().Value();
+            archiveName += L".exe";
         }
-
-        const std::wstring volumeText = TrimText(ToStd(VolumeBox().Text()));
-        if (!volumeText.empty())
-        {
-            std::uint64_t volumeSize = 0;
-            if (!UI::ParseSizeText(volumeText, volumeSize) || volumeSize == 0)
-            {
-                ShowCompressError(L"Invalid volume size: " + volumeText);
-                return;
-            }
-            settings.volumeSize = volumeSize;
-        }
-
-        settings.advancedProperties = UI::ParseAdvancedProperties(ToStd(AdvancedBox().Text()));
 
         Core::UpdateRequest request;
         request.archivePath = archiveName;
         request.action = Core::UpdateAction::Add;
         request.items = m_compressSources;
-        request.compress = UI::BuildCompressOptions(settings);
+        UI::ApplyCompressSettings(request, settings);
 
         m_settings.compressFormat = format.id;
         m_settings.compressLevel = settings.level;
         m_settings.compressThreads = settings.threads;
         m_settings.compressSolid = settings.solid;
-        m_settings.compressZipAes = ZipAesCheck().IsChecked() != nullptr && ZipAesCheck().IsChecked().Value();
+        m_settings.compressZipAes = format.supportsZipAes ? (EncryptAlgoCombo().SelectedIndex() == 1) : m_settings.compressZipAes;
         m_settings.compressEncryptHeaders = HeaderEncCheck().IsChecked() != nullptr && HeaderEncCheck().IsChecked().Value();
+        UI::AddArchiveHistory(m_settings, archiveName);
         SaveSettings();
 
+        CompressOptionsOverlay().Visibility(Visibility::Collapsed);
+        CompressHelpOverlay().Visibility(Visibility::Collapsed);
         CompressOverlay().Visibility(Visibility::Collapsed);
         StartUpdate(std::move(request), false);
     }
@@ -2772,7 +3156,7 @@ namespace winrt::SevenZip::Fm::implementation
             const std::wstring text = items.size() == 1
                 ? (L"Delete \"" + ToStd(selected[0].Name()) + L"\" from the archive?")
                 : (L"Delete the " + std::to_wstring(items.size()) + L" selected items from the archive?");
-            if (!ConfirmMessage(text, L"7-Zip"))
+            if (!ConfirmMessage(text, L"7zip-WinUI"))
             {
                 return;
             }
@@ -2789,7 +3173,7 @@ namespace winrt::SevenZip::Fm::implementation
             const std::wstring text = selected.size() == 1
                 ? (L"Delete \"" + ToStd(selected[0].Name()) + L"\"?")
                 : (L"Delete the " + std::to_wstring(selected.size()) + L" selected items?");
-            if (!ConfirmMessage(text, L"7-Zip"))
+            if (!ConfirmMessage(text, L"7zip-WinUI"))
             {
                 return;
             }
@@ -3363,6 +3747,28 @@ namespace winrt::SevenZip::Fm::implementation
         }
     }
 
+    void MainWindow::CenterWindowOnScreen()
+    {
+        try
+        {
+            const auto appWindow = this->AppWindow();
+            const auto displayArea = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(
+                appWindow.Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Primary);
+            if (!displayArea)
+            {
+                return;
+            }
+            const auto workArea = displayArea.WorkArea();
+            const auto size = appWindow.Size();
+            const std::int32_t x = workArea.X + (workArea.Width - size.Width) / 2;
+            const std::int32_t y = workArea.Y + (workArea.Height - size.Height) / 2;
+            appWindow.Move(winrt::Windows::Graphics::PointInt32{ x, y });
+        }
+        catch (...)
+        {
+        }
+    }
+
     void MainWindow::InitializeTaskbar()
     {
         try
@@ -3540,8 +3946,13 @@ namespace winrt::SevenZip::Fm::implementation
     void MainWindow::ApplyLanguageToCompressDialog()
     {
         auto T = [this](UI::UiString id) { return UI::GetUiString(id, m_uiLanguage); };
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
         LabelArchiveName().Text(H(T(UI::UiString::LabelArchiveName)));
         ArchiveNameBox().PlaceholderText(H(T(UI::UiString::PlaceholderArchiveName)));
+        ToolTipService::SetToolTip(ArchiveBrowseButton(), winrt::box_value(H(zh ? L"浏览压缩包文件" : L"Browse for the archive file")));
+        ArchiveHistoryCombo().PlaceholderText(H(zh ? L"历史记录" : L"History"));
+        LabelUpdateMode().Text(H(zh ? L"更新方式(U)" : L"Update mode"));
+        LabelPathMode().Text(H(zh ? L"路径模式" : L"Path mode"));
         LabelArchiveFormat().Text(H(T(UI::UiString::LabelArchiveFormat)));
         LabelCompressionLevel().Text(H(T(UI::UiString::LabelCompressionLevel)));
         LabelMethod().Text(H(T(UI::UiString::LabelMethod)));
@@ -3552,16 +3963,67 @@ namespace winrt::SevenZip::Fm::implementation
         LabelThreads().Text(H(T(UI::UiString::LabelThreads)));
         LabelVolume().Text(H(T(UI::UiString::LabelVolumeSize)));
         VolumeBox().PlaceholderText(H(T(UI::UiString::PlaceholderSingleFile)));
+        LabelSolidSize().Text(H(zh ? L"固实数据大小" : L"Solid block size"));
+        LabelMemUse().Text(H(zh ? L"内存使用限制" : L"Memory usage limit"));
+        LabelEncryptAlgo().Text(H(zh ? L"加密算法" : L"Encryption method"));
         SolidCheck().Content(winrt::box_value(H(T(UI::UiString::LabelSolidBlock))));
         EncryptCheck().Content(winrt::box_value(H(T(UI::UiString::LabelEncryptWithPassword))));
         PasswordBox().PlaceholderText(H(T(UI::UiString::PasswordPlaceholder)));
         PasswordConfirmBox().PlaceholderText(H(T(UI::UiString::PasswordConfirmPlaceholder)));
         HeaderEncCheck().Content(winrt::box_value(H(T(UI::UiString::LabelEncryptHeaders))));
-        ZipAesCheck().Content(winrt::box_value(H(T(UI::UiString::LabelZipAes))));
+        ShowPasswordCheck().Content(winrt::box_value(H(zh ? L"显示密码(S)" : L"Show password")));
+        SfxCheck().Content(winrt::box_value(H(zh ? L"创建自解压程序(X)" : L"Create SFX archive")));
+        SharedFilesCheck().Content(winrt::box_value(H(zh ? L"压缩共享文件" : L"Compress shared files")));
+        DeleteSourceCheck().Content(winrt::box_value(H(zh ? L"操作完成后删除源文件" : L"Delete files after compression")));
         LabelAdvanced().Text(H(T(UI::UiString::LabelAdvancedParams)));
         AdvancedBox().PlaceholderText(H(T(UI::UiString::PlaceholderAdvancedParams)));
+        CompressOptionsButton().Content(winrt::box_value(H(zh ? L"选项" : L"Options")));
+        CompressHelpButton().Content(winrt::box_value(H(zh ? L"帮助" : L"Help")));
         CompressOkButton().Content(winrt::box_value(H(T(UI::UiString::ButtonOk))));
         CompressCancelButton().Content(winrt::box_value(H(T(UI::UiString::ButtonCancel))));
+
+        CompressOptionsTitle().Text(H(zh ? L"选项" : L"Options"));
+        CompressOptionsNtfsLabel().Text(H(L"NTFS"));
+        CompressOptSymLinksCheck().Content(winrt::box_value(H(zh ? L"保存符号链接" : L"Store symbolic links")));
+        CompressOptHardLinksCheck().Content(winrt::box_value(H(zh ? L"保存硬链接" : L"Store hard links")));
+        CompressOptAltStreamsCheck().Content(winrt::box_value(H(zh ? L"保存交替数据流" : L"Store alternate data streams")));
+        CompressOptSecurityCheck().Content(winrt::box_value(H(zh ? L"保存文件安全设置" : L"Store file security")));
+        CompressOptionsTimeLabel().Text(H(zh ? L"时间" : L"Time"));
+        CompressOptSetArcMTimeCheck().Content(winrt::box_value(H(zh ? L"设置压缩包时间为当前文件时间" : L"Set archive time to latest file time")));
+        CompressOptPreserveATimeCheck().Content(winrt::box_value(H(zh ? L"不更改源文件最后访问时间" : L"Do not change source files last access time")));
+        CompressOptionsOkButton().Content(winrt::box_value(H(T(UI::UiString::ButtonOk))));
+        CompressOptionsCancelButton().Content(winrt::box_value(H(T(UI::UiString::ButtonCancel))));
+        CompressHelpTitle().Text(H(zh ? L"添加到压缩包 - 帮助" : L"Add to Archive - Help"));
+        CompressHelpCloseButton().Content(winrt::box_value(H(T(UI::UiString::ButtonClose))));
+        CompressHelpText().Text(H(zh
+            ? L"添加到压缩包\n\n"
+              L"• 压缩包 / 压缩格式：选择输出文件与归档格式（7z、zip、tar、gzip、bzip2、xz）。\n"
+              L"• 更新方式：添加并替换文件、更新并添加文件、只刷新已存在的文件、同步压缩包内容。\n"
+              L"• 路径模式：相对路径（默认）、完整路径（保留盘符与目录结构）、绝对路径。\n"
+              L"• 压缩等级 / 压缩方法 / 字典大小 / 单词大小：按所选格式提供的编码器与参数。\n"
+              L"• 固实数据大小 / CPU 线程数：7z 固实块大小与并发线程数。\n"
+              L"• 压缩所需内存 / 解压所需内存：根据当前设置估算；内存使用限制控制压缩时可占用的内存比例（默认 80%）。\n"
+              L"• 分卷大小：把归档拆分为多个分卷，例如 10m、700m。\n"
+              L"• 参数：直接附加 7-Zip 方法参数（-m），如 fb=64 mc=24。\n"
+              L"• 加密：设置密码后启用加密；zip 可选 ZipCrypto 或 AES-256，7z 可同时加密文件名。\n"
+              L"• 创建自解压程序：生成可由 7z.sfx 启动的 .exe 归档（需要 7z.sfx）。\n"
+              L"• 压缩共享文件 / 操作完成后删除源文件：对应 -ssw / -sdel。\n"
+              L"• “选项”按钮：配置 NTFS 属性保存与时间戳选项。"
+            : L"Add to Archive\n\n"
+              L"• Archive / Archive format: output file and archive format (7z, zip, tar, gzip, bzip2, xz).\n"
+              L"• Update mode: add and replace files, update and add files, freshen existing files, sync archive contents.\n"
+              L"• Path mode: relative paths (default), full paths (keep drive and folders), absolute paths.\n"
+              L"• Level / Method / Dictionary / Word size: codec and parameters provided by the selected format.\n"
+              L"• Solid block size / Threads: 7z solid block size and worker thread count.\n"
+              L"• Compress / Decompress memory: estimated from the current settings; the memory usage limit caps compression memory (default 80%).\n"
+              L"• Split to volumes: split the archive into volumes such as 10m or 700m.\n"
+              L"• Parameters: raw 7-Zip -m method properties, e.g. fb=64 mc=24.\n"
+              L"• Encryption: a password enables encryption; zip supports ZipCrypto or AES-256, 7z can also encrypt file names.\n"
+              L"• Create SFX archive: produces an .exe archive started by 7z.sfx (requires 7z.sfx).\n"
+              L"• Compress shared files / Delete files after compression: -ssw / -sdel.\n"
+              L"• Options: NTFS attributes and timestamp options."));
+
+        RefreshCompressLocalizedLists();
         if (CompressOverlay().Visibility() == Visibility::Visible)
         {
             const int levelIdx = LevelCombo().SelectedIndex();
@@ -3570,6 +4032,7 @@ namespace winrt::SevenZip::Fm::implementation
             LevelCombo().SelectedIndex(levelIdx);
             ThreadsCombo().SelectedIndex(threadsIdx);
             RefreshCompressFormatUi(false);
+            UpdateCompressMemoryEstimate();
         }
     }
 
@@ -3830,7 +4293,7 @@ namespace winrt::SevenZip::Fm::implementation
         if (!m_inArchive && hasSelection && !busy)
         {
             MenuFlyoutSubItem sevenZip;
-            sevenZip.Text(L"7-Zip");
+            sevenZip.Text(L"7zip-WinUI");
             PopulateSevenZipSubMenu(sevenZip, selected);
             if (sevenZip.Items().Size() > 0)
             {

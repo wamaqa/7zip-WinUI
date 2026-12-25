@@ -250,7 +250,7 @@ UI 线程                      ExtractService 线程                      Core /
 ### 7.2 7zFM 应用内右键菜单
 
 - `FileMenuFlyout` 在 `OnContextMenuOpening` 中由 `BuildContextMenu` 动态重建（参考原版 `PanelMenu.cpp::CreateFileMenu` 的组合方式）：
-  - 本地视图选中项：顶部 `7-Zip` 子菜单（`PopulateSevenZipSubMenu`：归档候选打开/解压/测试、`Add to archive...`、`Add to "<base>.7z|.zip"`、`CRC SHA` 子菜单，含全部哈希、生成 `.sha256`、校验和测试）；随后 `Open`、`Open Inside`、`Open Inside *`、`Open Inside #`、`Open Outside`、`View`、`Edit`；`Rename`、`Copy To...`、`Move To...`、`Delete`；`Split file...`、`Combine files...`；`Create Folder`、`Create File`、`Link...`；复制/剪切/粘贴/复制路径/属性；末尾 `System` 子菜单（对选中项调用系统 `IShellItemArray::BindToHandler(BHID_SFUIObject)` 得到 `IContextMenu`，`QueryContextMenu` 后把菜单项镜像为 `MenuFlyoutItem`，点击时以命令偏移调用 `InvokeCommand`）。
+  - 本地视图选中项：顶部 `7zip-WinUI` 子菜单（`PopulateSevenZipSubMenu`：归档候选打开/解压/测试、`Add to archive...`、`Add to "<base>.7z|.zip"`、`CRC SHA` 子菜单，含全部哈希、生成 `.sha256`、校验和测试）；随后 `Open`、`Open Inside`、`Open Inside *`、`Open Inside #`、`Open Outside`、`View`、`Edit`；`Rename`、`Copy To...`、`Move To...`、`Delete`；`Split file...`、`Combine files...`；`Create Folder`、`Create File`、`Link...`；复制/剪切/粘贴/复制路径/属性；末尾 `System` 子菜单（对选中项调用系统 `IShellItemArray::BindToHandler(BHID_SFUIObject)` 得到 `IContextMenu`，`QueryContextMenu` 后把菜单项镜像为 `MenuFlyoutItem`，点击时以命令偏移调用 `InvokeCommand`）。
   - 归档内视图：`Open`、`Open Inside`（目录）、`Rename`、`Delete`、`Copy`、`Paste`（本地剪贴板→归档）与解压到文件夹/当前文件夹/同名子文件夹/测试、复制路径、属性。
   - 空白处：新建文件夹/文件、粘贴、刷新、属性。
   - 状态全部按 `m_inArchive`、选中项数量/类型、`busy`（解压/更新运行中）动态设置；归档内条目不提供 `CRC SHA`/`System`/`Open Outside`/`View`/`Edit`（需要先把条目解到临时目录，未实现）。
@@ -259,7 +259,7 @@ UI 线程                      ExtractService 线程                      Core /
 
 ## 8. 安全、隔离与 MSIX 声明
 
-- `Package.appxmanifest` 声明：`runFullTrust` 能力、两个 `Application`（`FM\7zFM.exe`、`Gui\7zG.exe`）及其执行别名、文件类型关联（`.7z/.zip/.rar/.tar/.gz/.bz2/.xz/.zst/.cab/.iso/.wim`）、`com:SurrogateServer`（`FM\7zipShellExt.dll`，STA）以及 `desktop4:windows.fileExplorerContextMenus`（只声明 `desktop5:ItemType` `*` 和 `Directory`，Verb Clsid 与 DLL 的 CLSID 一致；不要再并列声明归档扩展名，否则同一文件匹配多个 ItemType 会出现两个 “7-Zip” 子菜单）。
+- `Package.appxmanifest` 声明：`runFullTrust` 能力、两个 `Application`（`FM\7zFM.exe`、`Gui\7zG.exe`）及其执行别名、文件类型关联（`.7z/.zip/.rar/.tar/.gz/.bz2/.xz/.zst/.cab/.iso/.wim`）、`com:SurrogateServer`（`FM\7zipShellExt.dll`，STA）以及 `desktop4:windows.fileExplorerContextMenus`（只声明 `desktop5:ItemType` `*` 和 `Directory`，Verb Clsid 与 DLL 的 CLSID 一致；不要再并列声明归档扩展名，否则同一文件匹配多个 ItemType 会出现两个 “7zip-WinUI” 子菜单）。
 - 不调用任何原版 7-Zip 注册逻辑，不写入 `HKCU\Software\7-Zip` 或 `HKCU\Software\Classes`；文件关联/右键菜单由系统按包身份管理。
 - 7zG/FM 以 full-trust 桌面应用运行；文件、网络路径访问使用 Win32/7-Zip 文件层而非 UWP 沙箱 API。
 - 自包含 Windows App SDK：每个 exe 约 100MB 包内的运行时文件随包分发；`RuntimeIdentifiers` 必须同时包含 `win10-x64;win10-arm64` 以支持双架构打包。

@@ -128,7 +128,7 @@ Remove-AppxPackage -Package <PackageFullName>
 
 - 本包为 **full-trust 打包桌面应用**，声明 `runFullTrust` 能力；Windows App SDK 运行时为 self-contained，已随包内 `7zFM`/`Gui\7zG` 分发。
 - 清单由 MSIX 工具生成时会声明 `Microsoft.VCLibs.140.00.UWPDesktop` 与 `Microsoft.VCLibs.140.00` 框架依赖（对应产物 `Dependencies\` 目录）；Windows 11 通常已自带，缺失时用 `-DependencyPath` 安装。
-- 安装后可通过“开始”菜单或执行别名 `7zFM.exe` / `7zG.exe` 启动；文件资源管理器中常见归档类型将出现 “7-Zip” 菜单与打开方式。
+- 安装后可通过“开始”菜单或执行别名 `7zFM.exe` / `7zG.exe` 启动；文件资源管理器中常见归档类型将出现 “7zip-WinUI” 菜单与打开方式。
 - Windows 11 新版右键菜单仅在 Windows 11 22H2+ 生效；本应用不注册经典右键菜单，也不读写原版 7-Zip 的 `HKCU\Software\7-Zip` 或 `HKCU\Software\Classes` 设置，可与原版 7-Zip 共存。
 - 包内设置保存在包私有 `LocalState\settings.json`，卸载时随包清理；开发运行（未安装 MSIX）时回退到 `%LOCALAPPDATA%\SevenZipWinUI\settings.json`。
 
