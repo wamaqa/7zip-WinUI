@@ -384,7 +384,8 @@ python build\gen_sevenzip_sources.py
 | `win10-arm64` 不在 RuntimeIdentifier 列表 | 运行 `msbuild 7zip.WinUI.sln -t:Restore -p:Configuration=Release -p:Platform=arm64`；确认 FM/Gui 的 `RuntimeIdentifiers` 为 `win10-x64;win10-arm64`。 |
 | 覆盖提示/密码提示卡死 | 工作线程调用阻塞提示时 UI 线程必须空闲；不要在 UI 线程直接调用 `Core::ExtractArchive/UpdateArchive` 或 `PromptPasswordBlocking`。 |
 | UI 关闭时崩溃/卡住 | 检查 `OnClosed` 是否取消并等待所有服务、解析待决提示、置 `m_alive=false`；回调入队 lambda 必须先检查 `m_alive`。 |
-| ShellExt 测试进程挂起/崩溃 | 测试中不要 `FreeLibrary` 仍在使用的 DLL；`Next` 调用传入的数组容量必须 ≥ `celt`。 |
+| ShellExt 测试进程挂起/崩溃 | 测试中不要 `FreeLibrary` 仍在使用的 DLL；`Next` 调用传入的数组容量必须 ≥ `celt`；测试按 `_DEBUG` 选择 Debug/Release DLL 目录（Release 工程未定义 `NDEBUG`）。 |
+| Explorer 右键（7-Zip 子菜单）卡死/崩溃 | `GetTitle/GetToolTip/GetIcon` 返回 `S_FALSE`/`S_OK` 时输出字符串必须非空指针（空串也要 `SHStrDupW` 分配），否则 Windows.UI.FileExplorer 会对 `nullptr` 调 `wcslen`（崩溃偏移 0x8043）；`DllCanUnloadNow` 必须在所有 COM 对象释放后才返回 `S_OK`；`Invoke` 不要在调用线程同步 `ShellExecuteEx`。详见 [ARCHITECTURE.md](ARCHITECTURE.md) 第 7 节。 |
 | 中文界面未生效 | 确认 `settings.json` 的 `language` 与系统语言；7zFM 设置确认后立即刷新，7zG 在下次启动读取；检查对应控件是否在 `ApplyLanguage` 中赋值。 |
 | 开发者证书/签名失败 | Subject 必须为 `CN=SevenZipWinUI`；证书需在 `TrustedPeople`（必要时 `Root`）受信任；用 `msbuild ... -p:PackageCertificateKeyFile=<pfx> -p:PackageCertificatePassword=<pwd>` 重新构建签名的 MSIX；确认 Windows Kits `signtool.exe` 存在。 |
 

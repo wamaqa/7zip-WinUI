@@ -222,6 +222,36 @@ namespace
         return TakeAndFree(name);
     }
 
+    // Explorer's Windows 11 context menu host treats every non-negative HRESULT as
+    // success and dereferences the returned string; S_OK must always come with a
+    // non-null allocated string (empty is allowed, e.g. for separators).
+    struct StringCallResult
+    {
+        HRESULT hr = E_FAIL;
+        LPWSTR value = nullptr;
+        bool nonNull = false;
+        std::wstring text;
+    };
+
+    StringCallResult TakeStringResult(HRESULT hr, LPWSTR value)
+    {
+        StringCallResult result;
+        result.hr = hr;
+        result.value = value;
+        result.nonNull = value != nullptr;
+        if (value != nullptr)
+        {
+            result.text = TakeAndFree(value);
+        }
+        return result;
+    }
+
+    bool SatisfiesStringContract(const StringCallResult& result)
+    {
+        // S_OK (not S_FALSE) and a non-null string that the caller can run wcslen on.
+        return result.hr == S_OK && result.nonNull;
+    }
+
     EXPCMDSTATE StateOf(IExplorerCommand* command, IShellItemArray* array)
     {
         EXPCMDSTATE state = ECS_HIDDEN;
@@ -401,13 +431,13 @@ namespace
     void TestComInterface()
     {
         const std::wstring repo = RepoRoot();
-        const std::wstring dllPath = repo + L"\\src\\7zip.ShellExt\\bin\\x64\\" +
-#ifdef NDEBUG
-            L"Release"
+        // Match the DLL built for this configuration. _DEBUG is defined by the
+        // project's UseDebugLibraries setting; NDEBUG is not defined in Release here.
+#ifdef _DEBUG
+        const std::wstring dllPath = repo + L"\\src\\7zip.ShellExt\\bin\\x64\\Debug\\7zipShellExt.dll";
 #else
-            L"Debug"
+        const std::wstring dllPath = repo + L"\\src\\7zip.ShellExt\\bin\\x64\\Release\\7zipShellExt.dll";
 #endif
-            + L"\\7zipShellExt.dll";
         HMODULE module = ::LoadLibraryW(dllPath.c_str());
         if (module == nullptr)
         {
@@ -420,10 +450,21 @@ namespace
         using DllGetClassObjectFn = HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
         auto getClassObject = reinterpret_cast<DllGetClassObjectFn>(::GetProcAddress(module, "DllGetClassObject"));
         Check(getClassObject != nullptr, L"ShellExt COM: DllGetClassObject exported");
+        using DllCanUnloadNowFn = HRESULT(STDAPICALLTYPE*)();
+        auto canUnloadNow = reinterpret_cast<DllCanUnloadNowFn>(::GetProcAddress(module, "DllCanUnloadNow"));
+        Check(canUnloadNow != nullptr, L"ShellExt COM: DllCanUnloadNow exported");
+        if (canUnloadNow)
+        {
+            Check(canUnloadNow() == S_OK, L"ShellExt COM: DLL unloadable with no live objects");
+        }
 
         ComPtr<IClassFactory> factory;
         HRESULT hr = getClassObject ? getClassObject(kClsidShellExt, IID_IClassFactory, reinterpret_cast<void**>(factory.GetAddressOf())) : E_FAIL;
         Check(hr == S_OK && factory, L"ShellExt COM: class factory created");
+        if (canUnloadNow)
+        {
+            Check(canUnloadNow() == S_FALSE, L"ShellExt COM: DLL stays loaded while class factory is alive");
+        }
 
         // Unknown CLSID must fail.
         if (getClassObject)
@@ -437,6 +478,10 @@ namespace
         ComPtr<IExplorerCommand> root;
         hr = factory ? factory->CreateInstance(nullptr, IID_IExplorerCommand, reinterpret_cast<void**>(root.GetAddressOf())) : E_FAIL;
         Check(hr == S_OK && root, L"ShellExt COM: root IExplorerCommand created");
+        if (canUnloadNow)
+        {
+            Check(canUnloadNow() == S_FALSE, L"ShellExt COM: DLL stays loaded while command object is alive");
+        }
         if (!root)
         {
             return;
@@ -446,13 +491,22 @@ namespace
         Check(FlagsOf(root.Get()) == ECF_HASSUBCOMMANDS, L"ShellExt COM: root has ECF_HASSUBCOMMANDS");
         GUID canonical = GUID_NULL;
         Check(root->GetCanonicalName(&canonical) == S_OK && IsEqualGUID(canonical, kClsidShellExt), L"ShellExt COM: root canonical name equals CLSID");
-        Check(TitleOf(root.Get(), nullptr) == L"7-Zip", L"ShellExt COM: root title is 7-Zip");
+        LPWSTR rootTitleValue = nullptr;
+        const HRESULT rootTitleHr = root->GetTitle(nullptr, &rootTitleValue);
+        const StringCallResult rootTitle = TakeStringResult(rootTitleHr, rootTitleValue);
+        Check(SatisfiesStringContract(rootTitle) && rootTitle.text == L"7-Zip", L"ShellExt COM: root title string contract");
         LPWSTR tooltip = nullptr;
-        Check(root->GetToolTip(nullptr, &tooltip) == S_OK && !TakeAndFree(tooltip).empty(), L"ShellExt COM: root tooltip present");
+        const HRESULT rootTooltipHr = root->GetToolTip(nullptr, &tooltip);
+        const StringCallResult rootTooltip = TakeStringResult(rootTooltipHr, tooltip);
+        Check(SatisfiesStringContract(rootTooltip) && !rootTooltip.text.empty(), L"ShellExt COM: root tooltip present");
         LPWSTR icon = nullptr;
-        const HRESULT iconHr = root->GetIcon(nullptr, &icon);
-        const std::wstring iconPath = TakeAndFree(icon);
-        Check((iconHr == S_FALSE) || (iconHr == S_OK && iconPath.find(L"7zip.ico") != std::wstring::npos), L"ShellExt COM: root icon path is a .ico or absent");
+        const HRESULT rootIconHr = root->GetIcon(nullptr, &icon);
+        const StringCallResult rootIcon = TakeStringResult(rootIconHr, icon);
+        // A missing icon must still be S_OK with a non-null (empty) string, never
+        // S_FALSE + nullptr: Explorer would pass the null string to wcslen.
+        Check(SatisfiesStringContract(rootIcon) &&
+            (rootIcon.text.empty() || rootIcon.text.find(L"7zip.ico") != std::wstring::npos),
+            L"ShellExt COM: root icon path is a .ico or an allocated empty string");
 
         // ---- empty selection ----
         MockShellItemArray emptyArray({});
@@ -480,6 +534,35 @@ namespace
         Check(FlagsOf(children[4].Get()) == ECF_ISSEPARATOR && FlagsOf(children[7].Get()) == ECF_ISSEPARATOR, L"ShellExt COM: separators flagged");
         Check(TitleOf(children[4].Get(), &archiveArray).empty(), L"ShellExt COM: separator has no title");
         Check(FlagsOf(children[8].Get()) == ECF_HASSUBCOMMANDS, L"ShellExt COM: hash group flagged as submenu");
+
+        // Separators must still satisfy the string contract (S_OK + non-null string).
+        // Windows.UI.FileExplorer.dll (Win11 context menu host) calls wcslen on the
+        // returned string whenever hr >= 0, so S_FALSE + nullptr crashes Explorer.
+        for (int separatorIndex : { 4, 7 })
+        {
+            IExplorerCommand* separator = children[static_cast<size_t>(separatorIndex)].Get();
+            LPWSTR separatorText = nullptr;
+            const HRESULT separatorTitleHr = separator->GetTitle(&archiveArray, &separatorText);
+            const StringCallResult title = TakeStringResult(separatorTitleHr, separatorText);
+            Check(SatisfiesStringContract(title) && title.text.empty(), L"ShellExt COM: separator GetTitle is S_OK with allocated empty string");
+            LPWSTR separatorTipValue = nullptr;
+            const HRESULT separatorTipHr = separator->GetToolTip(&archiveArray, &separatorTipValue);
+            const StringCallResult separatorTip = TakeStringResult(separatorTipHr, separatorTipValue);
+            Check(SatisfiesStringContract(separatorTip) && separatorTip.text.empty(), L"ShellExt COM: separator GetToolTip is S_OK with allocated empty string");
+            LPWSTR separatorIconValue = nullptr;
+            const HRESULT separatorIconHr = separator->GetIcon(&archiveArray, &separatorIconValue);
+            const StringCallResult separatorIcon = TakeStringResult(separatorIconHr, separatorIconValue);
+            Check(SatisfiesStringContract(separatorIcon) && separatorIcon.text.empty(), L"ShellExt COM: separator GetIcon is S_OK with allocated empty string");
+        }
+        for (int leafIndex : { 0, 5, 8 })
+        {
+            LPWSTR leafIconValue = nullptr;
+            const HRESULT leafIconHr = children[static_cast<size_t>(leafIndex)]->GetIcon(&archiveArray, &leafIconValue);
+            const StringCallResult leafIcon = TakeStringResult(leafIconHr, leafIconValue);
+            Check(SatisfiesStringContract(leafIcon) &&
+                (leafIcon.text.empty() || leafIcon.text.find(L"7zip.ico") != std::wstring::npos),
+                L"ShellExt COM: command GetIcon is S_OK with an allocated string");
+        }
 
         // Single archive selection (English titles depend on OS UI language; accept either language).
         Check(StateOf(children[0].Get(), &archiveArray) == ECS_ENABLED, L"ShellExt COM: open enabled for archive");
@@ -597,15 +680,19 @@ namespace
         Check(children[0]->Invoke(&folderArray, nullptr) == E_FAIL, L"ShellExt COM: Invoke hidden open-archive on folder fails without launching");
         Check(root->Invoke(nullptr, nullptr) == E_INVALIDARG, L"ShellExt COM: root Invoke(null) rejected");
 
-        // Intentionally keep the DLL loaded until process exit: outstanding COM wrappers
-        // (enumerator/clone) may still reference code inside it.
+        // Release every wrapper so the module object count drops back to zero; only
+        // then may the DLL report that it can be unloaded.
         children.clear();
         hashChildren.clear();
         hashEnum.Reset();
         enumerator.Reset();
         root.Reset();
         factory.Reset();
-        // Intentionally keep the DLL loaded until process exit.
+        if (canUnloadNow)
+        {
+            Check(canUnloadNow() == S_OK, L"ShellExt COM: DLL unloadable after all objects released");
+        }
+        // Keep the DLL loaded until process exit.
         (void)module;
     }
 }

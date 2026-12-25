@@ -211,7 +211,7 @@ UI 线程                      ExtractService 线程                      Core /
 ## 7. Shell 扩展结构
 
 - `CommandTable` 是唯一的菜单逻辑来源：COM 层只做 `IShellItemArray → MenuItemInfo` 转换、调用 `GetTitle/GetState/GetFlags/EnumSubCommands/BuildInvocations`、以及进程启动。欢迎使用纯逻辑函数做扩展与测试。
-- 枚举关系：根 `ExplorerCommand(Root)` 的 `EnumSubCommands` 创建 9 个 `ExplorerCommandEnumerator` 子对象；其中 `HashGroup` 再枚举 6 个哈希子命令。分隔符通过 `GetFlags=ECF_ISSEPARATOR` 标识，`GetTitle` 返回 `S_FALSE`。枚举器支持 `Next/Skip/Reset/Clone`。
+- 枚举关系：根 `ExplorerCommand(Root)` 的 `EnumSubCommands` 创建 9 个 `ExplorerCommandEnumerator` 子对象；其中 `HashGroup` 再枚举 6 个哈希子命令。分隔符通过 `GetFlags=ECF_ISSEPARATOR` 标识，`GetTitle/GetToolTip/GetIcon` 返回 `S_OK` 并分配空字符串（见下方字符串契约）。枚举器支持 `Next/Skip/Reset/Clone`。
 - 状态规则（`GetState`）：
   - Root/Hash 组及 Compress/Hash：`AllEligible()`（非空、全部文件系统项、非驱动器根）；
   - OpenArchive / ExtractToFolder：仅单归档；
@@ -221,7 +221,11 @@ UI 线程                      ExtractService 线程                      Core /
   - `7zFM.exe` → `<moduleDir>\7zFM.exe`
   - `7zG.exe` → `<moduleDir>\..\Gui\7zG.exe`（规范化后检查存在）
   - 找不到时 `ShellExecuteExW` 回退到执行别名（`7zFM.exe`/`7zG.exe`）。
-- 图标路径：`<moduleDir>\..\Assets\7zip.ico`（或 `<moduleDir>\Assets\7zip.ico`），不存在时返回 `S_FALSE`。
+- 图标路径：`<moduleDir>\..\Assets\7zip.ico`（或 `<moduleDir>\Assets\7zip.ico`），首次成功解析后在进程内缓存；找不到图标时返回 `S_OK` + 分配的空字符串。
+- **字符串契约（避免 Explorer 崩溃/卡死）**：Windows 11 新版 `Windows.UI.FileExplorer.dll` 只要 `hr >= 0`（包括 `S_FALSE`）就视为成功，并立刻把输出字符串交给 `wcslen` 类辅助函数。`GetTitle/GetToolTip/GetIcon` 因此绝不能在返回非负 HRESULT 时输出 `nullptr`：所有字符串都经 `CopyString` 用 `SHStrDupW` 分配（空字符串也返回 `S_OK` + 非空指针），分隔符/无图标同样返回 `S_OK` + 空字符串。
+- **DLL 生命周期**：所有 COM 对象（`ExplorerCommand`、枚举器、`Factory`）内嵌 `LiveObjectGuard` 维护全局存活计数；`DllCanUnloadNow` 仅在计数为 0 时返回 `S_OK`，避免 dllhost 代理宿主在 Explorer 仍持有接口时卸载 DLL（导致 `combase.dll` 访问冲突/挂起）。
+- **异步启动**：`Invoke` 不在 COM 调用线程上同步调用 `ShellExecuteExW`（Explorer 正等待 `Invoke` 返回，经壳启动可能重入死锁/卡死）；改为在分离工作线程中执行，并持有一个指向自身的 COM 引用保证启动完成前 DLL 不被卸载。
+- **选择缓存**：`SelectionCache` 按 `IShellItemArray` 身份缓存最近一次 `LoadSelection` 结果，避免子菜单构建时对同一批条目反复跨进程回调 Explorer；回调在锁外执行，防止与壳回调互相阻塞。
 - 所有方法 `try/catch` 兜底为 `E_FAIL`；扩展不做耗时工作，避免在 Explorer 进程中崩溃或卡顿。
 
 ## 8. 安全、隔离与 MSIX 声明

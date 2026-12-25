@@ -10,13 +10,43 @@
 #include <wrl/implements.h>
 
 #include <algorithm>
+#include <atomic>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "CommandTable.h"
 
 using namespace Microsoft::WRL;
 using namespace SevenZip::ShellExt;
+
+namespace
+{
+    // Live COM object count for DllCanUnloadNow. The packaged COM surrogate
+    // (dllhost.exe) calls DllCanUnloadNow while Explorer may still hold interfaces
+    // to our command objects; returning S_OK too early unloads the DLL under a live
+    // vtable and crashes the surrogate. Every COM object embeds a guard so the DLL
+    // only reports itself unloadable once all objects have been destroyed.
+    std::atomic<long> g_liveObjectCount{ 0 };
+
+    class LiveObjectGuard
+    {
+    public:
+        LiveObjectGuard()
+        {
+            g_liveObjectCount.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        LiveObjectGuard(const LiveObjectGuard&) = delete;
+        LiveObjectGuard& operator=(const LiveObjectGuard&) = delete;
+
+        ~LiveObjectGuard()
+        {
+            g_liveObjectCount.fetch_sub(1, std::memory_order_release);
+        }
+    };
+}
 
 // {8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01}
 static constexpr GUID CLSID_SevenZipShellExt =
@@ -71,24 +101,30 @@ namespace
 
     std::wstring GetIconPath()
     {
-        const std::wstring directory = GetModuleDirectory();
-        if (directory.empty())
+        // The DLL path never changes for the lifetime of the process, so resolve the
+        // icon once instead of hitting the file system on every GetIcon call.
+        static const std::wstring resolved = []()
         {
-            return {};
-        }
-        const std::wstring candidates[] = {
-            directory + L"\\..\\Assets\\7zip.ico",
-            directory + L"\\Assets\\7zip.ico",
-        };
-        for (const auto& candidate : candidates)
-        {
-            const std::wstring full = GetFullPathString(candidate);
-            if (::GetFileAttributesW(full.c_str()) != INVALID_FILE_ATTRIBUTES)
+            const std::wstring directory = GetModuleDirectory();
+            if (directory.empty())
             {
-                return full;
+                return std::wstring{};
             }
-        }
-        return {};
+            const std::wstring candidates[] = {
+                directory + L"\\..\\Assets\\7zip.ico",
+                directory + L"\\Assets\\7zip.ico",
+            };
+            for (const auto& candidate : candidates)
+            {
+                const std::wstring full = GetFullPathString(candidate);
+                if (::GetFileAttributesW(full.c_str()) != INVALID_FILE_ATTRIBUTES)
+                {
+                    return full;
+                }
+            }
+            return std::wstring{};
+        }();
+        return resolved;
     }
 
     std::wstring ParentDirectoryOf(const std::wstring& path)
@@ -213,17 +249,65 @@ namespace
         return selection;
     }
 
+    // Explorer asks each command (root, leaves, hash children) for its title/state/icon
+    // and passes the same shell item array every time. Inspecting the shell items
+    // crosses the process boundary back into Explorer, so remember the last selection
+    // instead of re-querying every item 20+ times while a submenu is being built.
+    class SelectionCache
+    {
+    public:
+        SelectionInfo Get(IShellItemArray* array)
+        {
+            if (array == nullptr)
+            {
+                return {};
+            }
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                if (m_array.Get() == array)
+                {
+                    return m_selection;
+                }
+            }
+
+            // Query outside the lock: the callback into the shell must not be able to
+            // block other COM calls that need to update the cache.
+            SelectionInfo selection = LoadSelection(array);
+            ComPtr<IShellItemArray> keep = array;
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                m_array = std::move(keep);
+                m_selection = selection;
+            }
+            return selection;
+        }
+
+    private:
+        std::mutex m_mutex;
+        ComPtr<IShellItemArray> m_array;
+        SelectionInfo m_selection;
+    };
+
+    SelectionCache& GetSelectionCache()
+    {
+        // Intentionally leaked: a static destructor would release a cached shell
+        // interface pointer during DLL_PROCESS_DETACH, after the host has already
+        // torn down COM and CRT state.
+        static SelectionCache* cache = new SelectionCache();
+        return *cache;
+    }
+
     HRESULT CopyString(const std::wstring& value, LPWSTR* out)
     {
         if (out == nullptr)
         {
             return E_POINTER;
         }
-        if (value.empty())
-        {
-            *out = nullptr;
-            return S_FALSE;
-        }
+        *out = nullptr;
+        // The Windows 11 File Explorer context menu host treats every non-negative
+        // HRESULT (including S_FALSE) as success and immediately passes the returned
+        // string to a wcslen-based helper. Never pair S_OK/S_FALSE with a null string:
+        // allocate an empty string instead.
         return ::SHStrDupW(value.c_str(), out);
     }
 
@@ -271,9 +355,11 @@ public:
             *ppszName = nullptr;
             if (IsSeparator(m_id))
             {
-                return S_FALSE;
+                // Separators are rendered from ECF_ISSEPARATOR; still return S_OK with
+                // an allocated string (see CopyString).
+                return CopyString(L"", ppszName);
             }
-            const SelectionInfo selection = LoadSelection(psiItemArray);
+            const SelectionInfo selection = GetSelectionCache().Get(psiItemArray);
             return CopyString(SevenZip::ShellExt::GetTitle(m_id, selection, GetUserLanguage()), ppszName);
         }
         catch (...)
@@ -293,14 +379,9 @@ public:
             *ppszIcon = nullptr;
             if (IsSeparator(m_id))
             {
-                return S_FALSE;
+                return CopyString(L"", ppszIcon);
             }
-            const std::wstring icon = GetIconPath();
-            if (icon.empty())
-            {
-                return S_FALSE;
-            }
-            return ::SHStrDupW(icon.c_str(), ppszIcon);
+            return CopyString(GetIconPath(), ppszIcon);
         }
         catch (...)
         {
@@ -319,9 +400,9 @@ public:
             *ppszInfotip = nullptr;
             if (IsSeparator(m_id))
             {
-                return S_FALSE;
+                return CopyString(L"", ppszInfotip);
             }
-            const SelectionInfo selection = LoadSelection(psiItemArray);
+            const SelectionInfo selection = GetSelectionCache().Get(psiItemArray);
             return CopyString(SevenZip::ShellExt::GetToolTip(m_id, selection, GetUserLanguage()), ppszInfotip);
         }
         catch (...)
@@ -353,7 +434,7 @@ public:
                 *pCmdState = ECS_ENABLED;
                 return S_OK;
             }
-            const SelectionInfo selection = LoadSelection(psiItemArray);
+            const SelectionInfo selection = GetSelectionCache().Get(psiItemArray);
             *pCmdState = ToExplorerState(SevenZip::ShellExt::GetState(m_id, selection));
             return S_OK;
         }
@@ -371,21 +452,33 @@ public:
             {
                 return E_INVALIDARG;
             }
-            const SelectionInfo selection = LoadSelection(psiItemArray);
+            const SelectionInfo selection = GetSelectionCache().Get(psiItemArray);
             const std::vector<Invocation> invocations = BuildInvocations(m_id, selection);
             if (invocations.empty())
             {
                 return E_FAIL;
             }
-            bool launchedAny = false;
-            for (const auto& invocation : invocations)
+            // Do not call ShellExecuteExW on the COM call thread: Explorer is waiting
+            // for Invoke to return, and launching through the shell can call back into
+            // the shell UI (a classic context-menu deadlock/hang). Hand the launch to a
+            // detached worker and return immediately. The worker keeps a COM reference
+            // to this object so the DLL stays loaded until the launch completes.
+            ComPtr<ExplorerCommand> self;
+            self.Attach(this);
+            self->AddRef();
+            std::thread([self = std::move(self), invocations]() mutable
             {
-                if (LaunchInvocation(invocation))
+                const HRESULT initResult = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                for (const auto& invocation : invocations)
                 {
-                    launchedAny = true;
+                    LaunchInvocation(invocation);
                 }
-            }
-            return launchedAny ? S_OK : E_FAIL;
+                if (SUCCEEDED(initResult))
+                {
+                    ::CoUninitialize();
+                }
+            }).detach();
+            return S_OK;
         }
         catch (...)
         {
@@ -526,9 +619,11 @@ private:
     private:
         std::vector<ComPtr<ExplorerCommand>> m_children;
         size_t m_position = 0;
+        LiveObjectGuard m_lifetime;
     };
 
     CommandId m_id;
+    LiveObjectGuard m_lifetime;
 };
 
 class Factory final
@@ -558,6 +653,9 @@ public:
     {
         return S_OK;
     }
+
+private:
+    LiveObjectGuard m_lifetime;
 };
 
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppvObject)
@@ -581,7 +679,7 @@ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppvObject)
 
 STDAPI DllCanUnloadNow()
 {
-    return S_OK;
+    return g_liveObjectCount.load(std::memory_order_acquire) == 0 ? S_OK : S_FALSE;
 }
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID /*reserved*/)
