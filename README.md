@@ -1,6 +1,6 @@
-# 7-Zip WinUI 3 重写项目
+# 7-Zip WinUI 实现
 
-基于 **C++/WinRT + WinUI 3** 的 7-Zip 图形界面重写版本：`7zFM.exe` 文件管理器与 `7zG.exe` 对话框/进度宿主，静态链接 `Contrib/7zip` 中的 7-Zip 核心，并以 MSIX（self-contained，支持 x64 与 arm64）交付。
+基于 **C++/WinRT + WinUI 3** 的 7-Zip 图形界面实现：`7zFM.exe` 文件管理器与 `7zG.exe` 对话框/进度宿主，静态链接 `Contrib/7zip` 中的 7-Zip 核心，并以 MSIX（self-contained，支持 x64 与 arm64）交付。
 
 > 详细实现方案与各阶段进展见 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)。
 
@@ -133,4 +133,4 @@ msbuild src\7zip.WinUI.Package\7zip.WinUI.Package.wapproj -p:Configuration=Relea
 
 ## 许可证与署名
 
-本项目重写代码与 7-Zip 核心静态链接，7-Zip 采用 **GNU LGPL**（RAR 解压部分附带 **unRAR** 限制条款）。完整第三方声明与许可证文本见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 与 `docs/licenses/`。分发包的 `Notices\` 目录随包附带这些文件。
+本项目实现代码与 7-Zip 核心静态链接，7-Zip 采用 **GNU LGPL**（RAR 解压部分附带 **unRAR** 限制条款）。完整第三方声明与许可证文本见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) 与 `docs/licenses/`。分发包的 `Notices\` 目录随包附带这些文件。

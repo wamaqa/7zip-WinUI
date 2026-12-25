@@ -135,7 +135,7 @@ namespace SevenZip::UI
         case UiString::ButtonOpenFolderGui: return zh ? L"打开文件夹" : L"Open folder";
         case UiString::AboutTitle: return zh ? L"关于 7zip-WinUI" : L"About 7zip-WinUI";
         case UiString::AboutSubtitle: return zh ? L"7zip-WinUI 文件管理器 (WinUI 3)" : L"7zip-WinUI File Manager (WinUI 3)";
-        case UiString::AboutDescription: return zh ? L"基于 7-Zip 压缩核心的 WinUI 3 重写版本。" : L"A WinUI 3 rewrite powered by the 7-Zip compression core.";
+        case UiString::AboutDescription: return zh ? L"基于 7-Zip 压缩核心的 7-Zip WinUI 实现。" : L"A 7-Zip WinUI implementation powered by the 7-Zip compression core.";
         case UiString::AboutLicense: return zh ? L"7-Zip 是遵循 GNU LGPL 的自由软件；RAR 解压代码受 UnRAR 限制条款约束。" : L"7-Zip is free software distributed under the GNU LGPL. The UnRAR restriction applies to RAR decompression code.";
         case UiString::StatusCompleted: return zh ? L"已完成" : L"Completed";
         case UiString::StatusFailed: return zh ? L"失败" : L"Failed";

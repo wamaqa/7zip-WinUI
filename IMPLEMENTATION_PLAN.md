@@ -1,6 +1,6 @@
-# 7-Zip WinUI 3 重写实现方案
+# 7-Zip WinUI 实现方案
 
-> 仓库结构：本仓库为 WinUI 3 重写项目，**自身代码直接位于仓库根目录**；7-Zip 作为第三方库，通过 git submodule 位于 `Contrib/7zip`（只读引用，不修改）。
+> 仓库结构：本仓库为 7-Zip WinUI 实现，**自身代码直接位于仓库根目录**；7-Zip 作为第三方库，通过 git submodule 位于 `Contrib/7zip`（只读引用，不修改）。
 > 技术决策（已确认）：**C++/WinRT** · **7-Zip 源码静态编入 `7zip.Core`** · **MSIX 打包（self-contained）** · **Windows App SDK 2.7.2（最新稳定版）** · **7zFM 与 7zG 一起重写** · **支持 Windows 11 新版右键菜单**
 > 打包方式更新（取代下文中的脚本方案）：MSIX 打包改为由独立的 Windows Application Packaging Project `7zip.WinUI.Package`（`src/7zip.WinUI.Package/7zip.WinUI.Package.wapproj`）驱动，聚合 `7zFM.exe`（`FM\`）、`7zG.exe`（`Gui\`）、`7zipShellExt.dll`、`Assets\` 与 `Notices\`；`build/package_msix.py`、`build/sign_msix.ps1`、`build/gen_msix_assets.py` 与 `build/create_dev_cert.ps1` 已移除；详见 [README.md](README.md) 与 [docs/INSTALL.md](docs/INSTALL.md)。下文历史阶段记录中的脚本描述仅作存档。
 > 状态：**Phase 0 基建已完成**（解决方案、`7zip.Core` 静态编入、`7zip.UI` 共享库、`7zFM`/`7zG` WinUI 3 骨架、`7zipShellExt` COM 骨架、MSIX 打包脚本与 CI）；**Phase 1 只读浏览与解压已实现**：

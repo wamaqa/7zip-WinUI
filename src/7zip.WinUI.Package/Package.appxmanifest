@@ -35,7 +35,7 @@
     <Application Id="App7zFM" Executable="FM\7zFM.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="7zip-WinUI"
-        Description="7zip-WinUI file manager, rewritten with WinUI 3"
+        Description="7zip-WinUI file manager implementation"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -99,7 +99,7 @@
     <Application Id="App7zG" Executable="Gui\7zG.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="7zip-WinUI GUI Host"
-        Description="7zip-WinUI GUI dialogs and progress host, rewritten with WinUI 3"
+        Description="7zip-WinUI GUI dialogs and progress host implementation"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

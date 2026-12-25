@@ -6,7 +6,7 @@
 
 ## 1. 项目概况
 
-- **目标**：使用 C++/WinRT + WinUI 3 重写 7-Zip 图形界面，交付 `7zFM.exe`（文件管理器）、`7zG.exe`（对话框/进度/命令行宿主）和 `7zipShellExt.dll`（Windows 11 新版右键菜单）。
+- **目标**：使用 C++/WinRT + WinUI 3 实现 7-Zip 图形界面，交付 `7zFM.exe`（文件管理器）、`7zG.exe`（对话框/进度/命令行宿主）和 `7zipShellExt.dll`（Windows 11 新版右键菜单）。
 - **7-Zip 核心**：`Contrib/7zip` 是只读 git 子模块（`https://github.com/wamaqa/7zip`，固定提交 `d3296e3`，版本 26.06），其归档处理器、编解码器、哈希器、`UI/Common` 业务逻辑通过源码静态编入 `7zip.Core.lib`。**禁止修改子模块内任何文件**。
 - **打包**：MSIX 打包、self-contained 部署 Windows App SDK 2.7.2；支持 x64 与 arm64，可生成 `.msixbundle`。
 - **与原版隔离**：不使用/不写入 `HKCU\Software\7-Zip`、`HKCU\Software\Classes` 等原版路径；设置只存放于包内 `LocalState\settings.json`（或开发运行时回退到 `%LOCALAPPDATA%\SevenZipWinUI\settings.json`）；Shell 集成只通过 `Package.appxmanifest` 声明。

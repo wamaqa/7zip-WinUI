@@ -1,6 +1,6 @@
 # Third-Party Notices and Attributions
 
-This project (7-Zip WinUI) is a WinUI 3 rewrite that statically links parts of
+This project (7-Zip WinUI) is a Windows GUI implementation built with WinUI 3 that statically links parts of
 7-Zip as a read-only git submodule (`Contrib/7zip`, commit `d3296e3`, version 26.06).
 
 ## 7-Zip
