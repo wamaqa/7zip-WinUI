@@ -236,6 +236,7 @@ UI 线程                      ExtractService 线程                      Core /
 - **异步启动**：`Invoke` 不在 COM 调用线程上同步调用 `ShellExecuteExW`（Explorer 正等待 `Invoke` 返回，经壳启动可能重入死锁/卡死）；改为在分离工作线程中执行，并持有一个指向自身的 COM 引用保证启动完成前 DLL 不被卸载。
 - **选择缓存**：`SelectionCache` 按 `IShellItemArray` 身份缓存最近一次 `LoadSelection` 结果，避免子菜单构建时对同一批条目反复跨进程回调 Explorer；回调在锁外执行，防止与壳回调互相阻塞。
 - 所有方法 `try/catch` 兜底为 `E_FAIL`；扩展不做耗时工作，避免在 Explorer 进程中崩溃或卡顿。
+- **zip 等归档文件的目录判定**：资源管理器会把可浏览的归档文件（`.zip`）标记为 `SFGAO_FOLDER`；`LoadSelection` 对磁盘上存在的路径用 `GetFileAttributesW`（`FILE_ATTRIBUTE_DIRECTORY`）判定目录，虚拟项才回退 `SFGAO_FOLDER`，避免 zip 被当作文件夹而丢失 Open archive / Extract / Test 项。
 - **与原版的取舍**：不提供邮件项（`Compress and email...` 等，`-seml.` 未实现）；未实现原版 7-Zip 选项页的菜单开关（默认与原版一致：全部项启用、级联子菜单）；清单不声明 `Drive` 项类型（驱动器根不在 `AllEligible` 内，原版也隐藏驱动器根的压缩项）。
 
 ### 7.1 7zG 对菜单命令的支撑
@@ -258,7 +259,7 @@ UI 线程                      ExtractService 线程                      Core /
 
 ## 8. 安全、隔离与 MSIX 声明
 
-- `Package.appxmanifest` 声明：`runFullTrust` 能力、两个 `Application`（`FM\7zFM.exe`、`Gui\7zG.exe`）及其执行别名、文件类型关联（`.7z/.zip/.rar/.tar/.gz/.bz2/.xz/.zst/.cab/.iso/.wim`）、`com:SurrogateServer`（`FM\7zipShellExt.dll`，STA）以及 `desktop4:windows.fileExplorerContextMenus`（`desktop5:ItemType`，Verb Clsid 与 DLL 的 CLSID 一致）。
+- `Package.appxmanifest` 声明：`runFullTrust` 能力、两个 `Application`（`FM\7zFM.exe`、`Gui\7zG.exe`）及其执行别名、文件类型关联（`.7z/.zip/.rar/.tar/.gz/.bz2/.xz/.zst/.cab/.iso/.wim`）、`com:SurrogateServer`（`FM\7zipShellExt.dll`，STA）以及 `desktop4:windows.fileExplorerContextMenus`（只声明 `desktop5:ItemType` `*` 和 `Directory`，Verb Clsid 与 DLL 的 CLSID 一致；不要再并列声明归档扩展名，否则同一文件匹配多个 ItemType 会出现两个 “7-Zip” 子菜单）。
 - 不调用任何原版 7-Zip 注册逻辑，不写入 `HKCU\Software\7-Zip` 或 `HKCU\Software\Classes`；文件关联/右键菜单由系统按包身份管理。
 - 7zG/FM 以 full-trust 桌面应用运行；文件、网络路径访问使用 Win32/7-Zip 文件层而非 UWP 沙箱 API。
 - 自包含 Windows App SDK：每个 exe 约 100MB 包内的运行时文件随包分发；`RuntimeIdentifiers` 必须同时包含 `win10-x64;win10-arm64` 以支持双架构打包。

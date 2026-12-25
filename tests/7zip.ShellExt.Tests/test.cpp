@@ -682,6 +682,30 @@ namespace
         const std::wstring compress7zTitle = TitleOf(children[8].Get(), &archiveArray);
         Check(compress7zTitle.find(L"\"sample_2.7z\"") != std::wstring::npos, L"ShellExt COM: compress title contains collision-safe sample_2.7z");
 
+        // Windows marks browsable archive files (.zip) with SFGAO_FOLDER as well. They are
+        // still files on disk, so open/extract/test must stay available and the suggested
+        // archive name must strip ".zip" (regression: zip files only showed compress/hash).
+        {
+            wchar_t tempDir[MAX_PATH + 1]{};
+            ::GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+            const std::wstring zipPath = std::wstring(tempDir) + L"7zipShellExtTest_" + std::to_wstring(::GetCurrentProcessId()) + L".zip";
+            HANDLE zipFile = ::CreateFileW(zipPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+            if (zipFile != INVALID_HANDLE_VALUE)
+            {
+                ::CloseHandle(zipFile);
+            }
+            MockShellItemArray realZipArray({ { zipPath, kAttrFile | SFGAO_FOLDER } });
+            Check(StateOf(children[0].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: open enabled for zip file marked SFGAO_FOLDER");
+            Check(StateOf(children[1].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: open-as enabled for zip file marked SFGAO_FOLDER");
+            Check(StateOf(children[2].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: extract files enabled for zip file marked SFGAO_FOLDER");
+            Check(StateOf(children[3].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: extract here enabled for zip file marked SFGAO_FOLDER");
+            Check(StateOf(children[4].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: extract to folder enabled for zip file marked SFGAO_FOLDER");
+            Check(StateOf(children[5].Get(), &realZipArray) == ECS_ENABLED, L"ShellExt COM: test enabled for zip file marked SFGAO_FOLDER");
+            const std::wstring realZipTitle = TitleOf(children[8].Get(), &realZipArray);
+            Check(realZipTitle.find(L"_2.7z\"") != std::wstring::npos, L"ShellExt COM: compress title strips .zip from a file marked SFGAO_FOLDER");
+            ::DeleteFileW(zipPath.c_str());
+        }
+
         // Folder selection: extract/open/test hidden, compress enabled.
         Check(StateOf(children[0].Get(), &folderArray) == ECS_HIDDEN, L"ShellExt COM: open hidden for folder");
         Check(StateOf(children[1].Get(), &folderArray) == ECS_HIDDEN, L"ShellExt COM: open-as group hidden for folder");

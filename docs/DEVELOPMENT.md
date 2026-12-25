@@ -287,18 +287,19 @@ python build\gen_sevenzip_sources.py
   - `ExplorerCommand` 实现 `IExplorerCommand`；`ExplorerCommandEnumerator` 实现 `IEnumExplorerCommand`（`Next/Skip/Reset/Clone`）。
   - 根对象由 `DllGetClassObject(CLSID_SevenZipShellExt)` 工厂创建；子命令由 `EnumSubCommands` 内部创建同类型对象并携带 `CommandId`。
   - `GetCanonicalName`：根为 `{8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01}`，子命令派生为相同 GUID 且 `Data4[6]=0x5E`、`Data4[7]=CommandId`（因此 `CommandId` 必须保持 < 256）。
-  - `LoadSelection(IShellItemArray*)` 将 Shell 项转换为 `MenuItemInfo`（`SIGDN_FILESYSPATH` + `GetAttributes(SFGAO_FOLDER|SFGAO_FILESYSTEM)`，并按路径识别驱动器根）。
+  - `LoadSelection(IShellItemArray*)` 将 Shell 项转换为 `MenuItemInfo`（`SIGDN_FILESYSPATH` + `GetAttributes(SFGAO_FOLDER|SFGAO_FILESYSTEM)`，本地存在的路径再用 `GetFileAttributesW` 判定是否目录，并按路径识别驱动器根）。
   - 图标：`FM\..\Assets\7zip.ico`（或 `FM\Assets\7zip.ico`），找不到图标时 `GetIcon` 返回 `S_OK` + 分配的空字符串（不能返回 `S_FALSE`/空指针）。
   - 启动：`ResolveExecutable` 在 DLL 所在目录解析 `7zFM.exe` 与 `..\Gui\7zG.exe`，通过 `ShellExecuteExW`（`SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS`）启动；未找到时回退到清单声明的执行别名。所有 COM 方法带 `try/catch` 返回 `E_FAIL`。
   - 列表文件：`Invoke` 发现 item 路径总长 > 8000 时写临时 UTF-16LE 列表文件（BOM 开头），以 `-i@<file>` 重建命令；工作线程等待子进程结束（最多 60 秒）后删除列表文件。
-- **清单与注册**：`Package.appxmanifest` 中 `com:SurrogateServer` 注册 `FM\7zipShellExt.dll`（STA），`desktop4:windows.fileExplorerContextMenus` 下 `desktop5:ItemType` 声明 `*`、`Directory` 及常见归档扩展名。不写经典注册表项。
+- **清单与注册**：`Package.appxmanifest` 中 `com:SurrogateServer` 注册 `FM\7zipShellExt.dll`（STA），`desktop4:windows.fileExplorerContextMenus` 下只声明 `desktop5:ItemType` `*` 与 `Directory`（`*` 已覆盖所有文件；不要再并列声明 `.zip`/`.7z` 等扩展名，否则同一文件命中多个 ItemType，资源管理器会显示两个 “7-Zip” 子菜单）。不写经典注册表项。
+- **zip 的文件夹标志**：资源管理器会把可浏览的归档文件（如 `.zip`）标记为 `SFGAO_FOLDER`；`LoadSelection` 对存在的本地路径改用 `GetFileAttributesW` 的 `FILE_ATTRIBUTE_DIRECTORY` 判定是否目录，虚拟项才回退到 `SFGAO_FOLDER`，否则 zip 的打开/解压/测试项会被当成文件夹而隐藏。
 
 ### 8.2 新增菜单命令的步骤
 
 1. 在 `CommandTable.h` 增加 `CommandId`，在 `GetSubCommands` 中加入层级位置。
 2. 在 `GetTitle`/`GetToolTip`（中英文）、`GetState`、`BuildInvocations` 中实现逻辑；新可执行文件只需返回文件名与参数，路径解析由 COM 层负责（必要时扩展 `ResolveExecutable`）。
 3. 在 `tests/7zip.ShellExt.Tests/test.cpp` 更新子命令数量/顺序断言、状态/标题断言与 `BuildInvocations` 精确参数断言；如变更 COM 行为补充对应断言。
-4. 需要新文件类型/扩展名时同步更新清单 `ItemType` 与（如需要）`IsArchivePath` 扩展表。
+4. 菜单对所有文件生效（`ItemType Type="*"`）；只有需要区分目录/非文件系统项时才扩展清单，不要为具体扩展名重复声明 ItemType。归档候选的判定表在 `CommandTable.cpp` 的 `kExtractExcludeExtensions`。
 
 ### 8.3 ShellExt 测试注意事项
 

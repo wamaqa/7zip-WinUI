@@ -308,6 +308,17 @@ namespace
             if (SUCCEEDED(attrResult))
             {
                 info.isDirectory = (attributes & SFGAO_FOLDER) != 0;
+                // The shell marks browsable archive files such as .zip as SFGAO_FOLDER as
+                // well (they open like compressed folders). Only a real directory on disk
+                // counts as a folder for the menu rules; keep SFGAO_FOLDER for virtual items.
+                if (!info.path.empty())
+                {
+                    const DWORD fileAttributes = ::GetFileAttributesW(info.path.c_str());
+                    if (fileAttributes != INVALID_FILE_ATTRIBUTES)
+                    {
+                        info.isDirectory = (fileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                    }
+                }
                 if ((attributes & SFGAO_FILESYSTEM) == 0 && info.path.empty())
                 {
                     info.isFilesystem = false;

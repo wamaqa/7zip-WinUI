@@ -80,38 +80,15 @@
         </com:Extension>
 
         <!-- Declarative registration for Explorer's Windows 11 context menu.
-             "*" covers all files (including archives), "Directory" covers folders;
-             common archive extensions are listed explicitly as well. -->
+             "*" covers all files (including archives), "Directory" covers folders.
+             Do not list archive extensions (.zip, .7z, ...) next to "*": a file then
+             matches two ItemTypes and Explorer shows the "7-Zip" submenu twice. -->
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
               <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
             </desktop5:ItemType>
             <desktop5:ItemType Type="Directory">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".7z">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".zip">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".rar">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".tar">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".gz">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".bz2">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".xz">
-              <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
-            </desktop5:ItemType>
-            <desktop5:ItemType Type=".001">
               <desktop5:Verb Id="SevenZip" Clsid="8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
