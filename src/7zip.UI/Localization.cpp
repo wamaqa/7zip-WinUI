@@ -140,6 +140,32 @@ namespace SevenZip::UI
         case UiString::StatusCompleted: return zh ? L"已完成" : L"Completed";
         case UiString::StatusFailed: return zh ? L"失败" : L"Failed";
         case UiString::StatusCanceled: return zh ? L"已取消" : L"Canceled";
+        case UiString::LabelElapsed: return zh ? L"已用时间" : L"Elapsed time";
+        case UiString::LabelRemaining: return zh ? L"剩余时间" : L"Remaining time";
+        case UiString::LabelFiles: return zh ? L"文件" : L"Files";
+        case UiString::LabelTotalSize: return zh ? L"总大小" : L"Total size";
+        case UiString::LabelSpeed: return zh ? L"速度" : L"Speed";
+        case UiString::LabelProcessed: return zh ? L"已处理" : L"Processed";
+        case UiString::LabelPackedSize: return zh ? L"压缩后大小" : L"Compressed size";
+        case UiString::LabelRatio: return zh ? L"压缩率" : L"Ratio";
+        case UiString::StatusPreparing: return zh ? L"正在准备..." : L"Preparing...";
+        case UiString::StatusScanningFiles: return zh ? L"正在搜索..." : L"Scanning...";
+        case UiString::StatusOpeningArchive: return zh ? L"正在打开压缩包..." : L"Opening archive...";
+        case UiString::StatusCreatingArchive: return zh ? L"正在创建压缩包..." : L"Creating archive...";
+        case UiString::StatusUpdatingArchive: return zh ? L"正在更新压缩包..." : L"Updating archive...";
+        case UiString::StatusAddingFiles: return zh ? L"正在添加文件..." : L"Adding files...";
+        case UiString::StatusDeletingItems: return zh ? L"正在删除项目..." : L"Deleting items...";
+        case UiString::StatusDeletingSourceFiles: return zh ? L"正在删除源文件..." : L"Deleting source files...";
+        case UiString::StatusHashingFiles: return zh ? L"正在计算哈希..." : L"Hashing files...";
+        case UiString::StatusCompressing: return zh ? L"正在压缩..." : L"Compressing...";
+        case UiString::StatusDecompressing: return zh ? L"正在解压..." : L"Decompressing...";
+        case UiString::StatusExtracting: return zh ? L"正在解压..." : L"Extracting...";
+        case UiString::StatusTesting: return zh ? L"正在测试..." : L"Testing...";
+        case UiString::StatusCanceling: return zh ? L"正在取消..." : L"Canceling...";
+        case UiString::SubtitleCompressing: return zh ? L"正在压缩" : L"Compressing";
+        case UiString::SubtitleUpdatingArchive: return zh ? L"正在更新压缩包" : L"Updating archive";
+        case UiString::SubtitleDeletingItems: return zh ? L"正在删除项目" : L"Deleting items";
+        case UiString::SubtitleRenamingItems: return zh ? L"正在重命名项目" : L"Renaming items";
         default: return {};
         }
     }

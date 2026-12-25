@@ -13,6 +13,7 @@
 #include "7zip/UI/Common/ArchiveOpenCallback.h"
 #include "7zip/UI/Common/Extract.h"
 #include "7zip/UI/Common/IFileExtractCallback.h"
+#include "7zip/UI/Common/OpenArchive.h"
 
 using namespace NWindows;
 using namespace NFile;
@@ -543,7 +544,10 @@ namespace SevenZip::Core
             default: options.OverwriteMode = NExtract::NOverwriteMode::kAsk; break;
             }
             options.PathMode = request.extractFlat ? NExtract::NPathMode::kNoPaths : NExtract::NPathMode::kFullPaths;
-            options.OutDirMode = NExtractOutDirMode::k_Direct;
+            // 7zG's default: a "*" component in the output directory is replaced by the archive name.
+            options.OutDirMode = NExtractOutDirMode::k_ReplaceAsterisk;
+            options.ElimDup.Val = request.eliminateDuplicateFolder;
+            options.ElimDup.Def = true;
 
             if (!request.testMode)
             {
@@ -571,6 +575,15 @@ namespace SevenZip::Core
             censor.ExtendExclude();
 
             CObjectVector<COpenType> types;
+            if (!request.archiveType.empty())
+            {
+                if (!ParseOpenTypes(*codecs, Internal::ToU(request.archiveType), types))
+                {
+                    result.exitCode = 7;
+                    result.errorMessage = L"Unsupported archive type: " + request.archiveType;
+                    return result;
+                }
+            }
             CIntVector excludedFormats;
             UStringVector arcPaths;
             arcPaths.Add(Internal::ToU(request.archivePath));

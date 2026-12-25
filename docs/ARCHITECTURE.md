@@ -211,12 +211,21 @@ UI 线程                      ExtractService 线程                      Core /
 ## 7. Shell 扩展结构
 
 - `CommandTable` 是唯一的菜单逻辑来源：COM 层只做 `IShellItemArray → MenuItemInfo` 转换、调用 `GetTitle/GetState/GetFlags/EnumSubCommands/BuildInvocations`、以及进程启动。欢迎使用纯逻辑函数做扩展与测试。
-- 枚举关系：根 `ExplorerCommand(Root)` 的 `EnumSubCommands` 创建 9 个 `ExplorerCommandEnumerator` 子对象；其中 `HashGroup` 再枚举 6 个哈希子命令。分隔符通过 `GetFlags=ECF_ISSEPARATOR` 标识，`GetTitle/GetToolTip/GetIcon` 返回 `S_OK` 并分配空字符串（见下方字符串契约）。枚举器支持 `Next/Skip/Reset/Clone`。
-- 状态规则（`GetState`）：
-  - Root/Hash 组及 Compress/Hash：`AllEligible()`（非空、全部文件系统项、非驱动器根）；
-  - OpenArchive / ExtractToFolder：仅单归档；
-  - ExtractHere / TestArchive：所有选中项均为归档文件（支持多归档批量，逐个生成 7zG 调用）。
-- 标题与目标归档名由 `SelectionInfo` 计算：单文件取去掉扩展名的文件名；单目录取目录名；多选取共同父目录的叶名（无则 `Archive`）；目标归档位于父目录。
+- 命令树（对齐原版 7-Zip 26.06 `UI/Explorer/ContextMenu.cpp`）：根下 12 项 —— `OpenArchive`、`OpenAsGroup`（子菜单：`*`、`#`、`#:e`、`7z`、`zip`、`cab`、`rar`）、`ExtractFiles`（`Extract files...`，带 `-ad`）、`ExtractHere`、`ExtractToFolder`、`TestArchive`、`Separator1`、`AddToArchive`（`Add to archive...`，带 `-ad -saa`）、`Compress7z`、`CompressZip`、`Separator2`、`HashGroup`。`HashGroup` 枚举 14 项：CRC-32/CRC-64/XXH64/MD5/SHA-1/SHA-256/SHA-384/SHA-512/SHA3-256/BLAKE2sp/`*`、分隔符、`SHA-256 -> <name>.sha256`、`Test archive : Checksum`。分隔符通过 `GetFlags=ECF_ISSEPARATOR` 标识，`GetTitle/GetToolTip/GetIcon` 返回 `S_OK` 并分配空字符串（见下方字符串契约）。枚举器支持 `Next/Skip/Reset/Clone`。
+- 状态规则（`GetState`，原版启发式）：
+  - `AllEligible()`：非空、全部文件系统项、非驱动器根；Compress/AddToArchive/Hash 组依赖它；
+  - 归档候选 `IsArchivePath`：文件名扩展名**不在**原版 `kExtractExcludeExtensions` 排除表（文档/媒体/源码等，且扩展名 ≤32 字符）即视为候选；无扩展名同样算候选；
+  - `OpenArchive`/`OpenAsGroup`/OpenAs 子项：单选、非目录、归档候选；
+  - `ExtractFiles`/`ExtractHere`/`ExtractToFolder`/`TestArchive`：非空、全部为文件（无目录）且全部是归档候选（多选 `Extract to "*\"`）；
+  - `Compress7z`：目标名（`<BaseName>.7z`）与所选首项文件名相同则隐藏（实际由冲突命名 `name_2` 规避）。
+- 归档命名（`SelectionInfo::BaseName/HashBaseName`）按原版 `CreateArchiveName`：单文件去掉唯一扩展名（多选/目录取父目录名，盘根取盘符，兜底 `Archive`），与所选条目已有 `name.<7z|zip|tar|wim>` 冲突时使用 `name_2`/`name_3`；哈希文件名沿用单文件全名并追加 `.sha256`。创建目录取首个选中项的父目录（原版 `folderPrefix`）。`GetExtractFolderName` 端口自原版 `GetSubFolderNameForExtract`（`.zip.001`→去两段；`.rar` 的 `.part1/.part01/.part001`；无扩展名补 `~`；非法字符替换 `_`）。
+- `BuildInvocations(id, selection, itemListFile)` 生成 7zG/7zFM 调用：
+  - `x`：`ExtractFiles` 追加 `-ad`（弹出解压对话框，多选输出目录为 `<父目录>\*`）；`ExtractToFolder` 追加 `-spe`（`-o` 为 `<父目录>\<子目录>`，多选为 `<父目录>\*`，由 Core 将 `*` 替换为归档名）；`ExtractHere` 以首个选中项的父目录为输出目录；每个归档各启动一个 7zG；
+  - `t`：`TestArchive` → `t <archive>`；`HashTestArchive` → `t -thash <files...>`（校验 `.sha256` 哈希文件）；
+  - `a`：`AddToArchive` → `a -ad -saa -- <父目录>\<base>`；`Compress7z/CompressZip` → `a -t7z|zip -sae -- <target> <items>`；`HashGenerateSHA256` → `a -thash -sae -- <target>.sha256 <items>`；
+  - `h`：`h -scrc<Method> <items>`（`*` → `-scrc*`）；
+  - `7zFM.exe --open <archive> [-t<type>]`（`OpenAs*` 传入 `*`/`#`/`#:e`/`7z`/`zip`/`cab`/`rar`）。
+  - 大选择（所有 item 路径总长 > 8000 字符）：`ExplorerCommand::Invoke` 把路径写入临时 UTF-16LE 列表文件，改用 `-i@<listfile>` 传给 7zG（`BuildInvocations` 的 `itemListFile` 参数），启动后在工作线程等待进程退出再删除列表文件；等待期间持有 COM 自引用以保持 DLL 加载。
 - `ExplorerCommand.cpp` 中 `ResolveExecutable` 依据 DLL 路径（使用 `GetModuleHandleExW(FROM_ADDRESS, &GetThisModulePath)` 定位自身模块）：
   - `7zFM.exe` → `<moduleDir>\7zFM.exe`
   - `7zG.exe` → `<moduleDir>\..\Gui\7zG.exe`（规范化后检查存在）
@@ -227,6 +236,25 @@ UI 线程                      ExtractService 线程                      Core /
 - **异步启动**：`Invoke` 不在 COM 调用线程上同步调用 `ShellExecuteExW`（Explorer 正等待 `Invoke` 返回，经壳启动可能重入死锁/卡死）；改为在分离工作线程中执行，并持有一个指向自身的 COM 引用保证启动完成前 DLL 不被卸载。
 - **选择缓存**：`SelectionCache` 按 `IShellItemArray` 身份缓存最近一次 `LoadSelection` 结果，避免子菜单构建时对同一批条目反复跨进程回调 Explorer；回调在锁外执行，防止与壳回调互相阻塞。
 - 所有方法 `try/catch` 兜底为 `E_FAIL`；扩展不做耗时工作，避免在 Explorer 进程中崩溃或卡顿。
+- **与原版的取舍**：不提供邮件项（`Compress and email...` 等，`-seml.` 未实现）；未实现原版 7-Zip 选项页的菜单开关（默认与原版一致：全部项启用、级联子菜单）；清单不声明 `Drive` 项类型（驱动器根不在 `AllEligible` 内，原版也隐藏驱动器根的压缩项）。
+
+### 7.1 7zG 对菜单命令的支撑
+
+- `-ad`：添加（`a -ad`）显示 `AddDialogOverlay`（归档路径、格式、级别、可选密码）；解压（`x -ad`）显示 `ExtractDialogOverlay`（输出目录、覆盖模式）。取消即关闭窗口。
+- `-saa`/`-sae`：`-saa` 在归档名没有扩展名时追加所选格式的扩展名（`hash` → `.sha256`）；`-sae` 不追加。`-spe` 写入 `ExtractRequest::eliminateDuplicateFolder`（Core 设置 `CExtractOptions::ElimDup`）；`-o<dir>\*` 由 Core 的 `OutDirMode = k_ReplaceAsterisk` 替换为归档默认名。
+- `-thash`：Core 在 `GetCodecs()` 中注册 7-Zip 的 `Codecs_AddHashArcHandler`，因此 `a -thash`（format `hash`）写出 `.sha256` 校验文件，`t -thash` 校验该文件（`ExtractRequest::archiveType = "hash"`，经 `ParseOpenTypes` 强制类型）。
+- `-i@<listfile>` / `-i!<listfile>`：`Core::ParseCommandLine` 读取 UTF-16LE（带 BOM）或 UTF-8 列表文件，逐行追加到 `items`。
+- `-t<type>`：`ListArchive` 与 `ExtractArchive` 接受强制类型（`7z`/`zip`/`*`/`#`/`#:e` 等，经原版 `ParseOpenTypes`）；7zFM `--open <archive> -t<type>` 据此打开归档。
+
+### 7.2 7zFM 应用内右键菜单
+
+- `FileMenuFlyout` 在 `OnContextMenuOpening` 中由 `BuildContextMenu` 动态重建（参考原版 `PanelMenu.cpp::CreateFileMenu` 的组合方式）：
+  - 本地视图选中项：顶部 `7-Zip` 子菜单（`PopulateSevenZipSubMenu`：归档候选打开/解压/测试、`Add to archive...`、`Add to "<base>.7z|.zip"`、`CRC SHA` 子菜单，含全部哈希、生成 `.sha256`、校验和测试）；随后 `Open`、`Open Inside`、`Open Inside *`、`Open Inside #`、`Open Outside`、`View`、`Edit`；`Rename`、`Copy To...`、`Move To...`、`Delete`；`Split file...`、`Combine files...`；`Create Folder`、`Create File`、`Link...`；复制/剪切/粘贴/复制路径/属性；末尾 `System` 子菜单（对选中项调用系统 `IShellItemArray::BindToHandler(BHID_SFUIObject)` 得到 `IContextMenu`，`QueryContextMenu` 后把菜单项镜像为 `MenuFlyoutItem`，点击时以命令偏移调用 `InvokeCommand`）。
+  - 归档内视图：`Open`、`Open Inside`（目录）、`Rename`、`Delete`、`Copy`、`Paste`（本地剪贴板→归档）与解压到文件夹/当前文件夹/同名子文件夹/测试、复制路径、属性。
+  - 空白处：新建文件夹/文件、粘贴、刷新、属性。
+  - 状态全部按 `m_inArchive`、选中项数量/类型、`busy`（解压/更新运行中）动态设置；归档内条目不提供 `CRC SHA`/`System`/`Open Outside`/`View`/`Edit`（需要先把条目解到临时目录，未实现）。
+- 快捷键：F2 重命名、F3 查看、F4 编辑、F7 新建文件夹、Ctrl+N 新建文件、Ctrl+PgDn 内部打开、Shift+Enter 外部打开、Delete、Ctrl+C/X/V、Ctrl+A。
+- 限制：`Comment...`（归档注释）、`Diff`、`Alternate streams` 未实现（Core 没有对应 API / 需要额外目录列表支持）。
 
 ## 8. 安全、隔离与 MSIX 声明
 

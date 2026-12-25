@@ -143,7 +143,7 @@ namespace winrt::SevenZip::Fm::implementation
 
         // Navigation
         void NavigateLocal(std::wstring path, bool addHistory);
-        winrt::fire_and_forget OpenArchiveAsync(std::wstring archivePath, std::wstring innerPath, bool addHistory, bool launchOnFailure);
+        winrt::fire_and_forget OpenArchiveAsync(std::wstring archivePath, std::wstring innerPath, bool addHistory, bool launchOnFailure, std::wstring archiveType = {});
         void LoadArchiveInner(std::wstring innerPath);
         void NavigateArchiveInner(std::wstring innerPath, bool addHistory);
         bool NavigateUp();
@@ -180,6 +180,23 @@ namespace winrt::SevenZip::Fm::implementation
         Core::OverwriteAnswer PromptOverwriteBlocking(const Core::OverwriteQuery& query);
         void PresentPasswordPrompt(std::shared_ptr<PasswordPromptRequest> request, bool previousFailed);
         void PresentOverwritePrompt(std::shared_ptr<OverwritePromptRequest> request, const Core::OverwriteQuery& query);
+
+        // In-app context menu (dynamic, modelled on original 7-Zip File Manager)
+        void BuildContextMenu(winrt::Microsoft::UI::Xaml::Controls::MenuFlyout const& flyout);
+        void PopulateSevenZipSubMenu(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem const& menu, const std::vector<winrt::SevenZip::Fm::FileItem>& selected);
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem AppendHashSubMenu(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem const& parent, const std::vector<std::wstring>& paths, bool localFiles);
+        winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem BuildSystemSubMenu(const std::vector<std::wstring>& paths);
+        void StartLocalHash(const std::vector<std::wstring>& paths, const std::vector<std::wstring>& methods, bool showTotalOnly);
+        void QuickCompress(const std::vector<std::wstring>& paths, const std::wstring& format);
+        void ExtractLocalArchive(std::wstring archivePath, int mode); // 0 = dialog, 1 = here, 2 = to subfolder, 3 = test
+        winrt::fire_and_forget PickFolderAndExtractLocalAsync(std::wstring archivePath);
+        winrt::fire_and_forget CopyMoveToFolderAsync(std::vector<std::wstring> paths, bool move);
+        void OpenItemOutside(winrt::SevenZip::Fm::FileItem const& item, bool preferEditVerb);
+        void CreateFolderOrFile(bool isFolder);
+        void CreateLinkFromSelection();
+        void SplitSelectedFile();
+        void CombineSelectedFiles();
+        void ShowHashResults(std::wstring title, std::wstring text);
 
         void ShowInfo(std::wstring title, std::wstring text);
         void LaunchShell(const std::wstring& path);
@@ -252,6 +269,7 @@ namespace winrt::SevenZip::Fm::implementation
 
         bool m_inArchive = false;
         std::wstring m_archivePath;
+        std::wstring m_archiveType; // forced -t type for the opened archive (empty = auto)
         Core::ArchiveListing m_archiveListing;
         std::wstring m_archivePassword;
         bool m_openingArchive = false;

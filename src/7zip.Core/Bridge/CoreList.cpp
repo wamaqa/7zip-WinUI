@@ -362,7 +362,7 @@ namespace SevenZip::Core
         return ::GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
     }
 
-    ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback)
+    ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback, const std::wstring& archiveType)
     {
         ArchiveListing result;
         try
@@ -377,6 +377,14 @@ namespace SevenZip::Core
             OpenCallbackUI openCallback(&passwordCallback);
 
             CObjectVector<COpenType> types;
+            if (!archiveType.empty())
+            {
+                if (!ParseOpenTypes(*codecs, Internal::ToU(archiveType), types))
+                {
+                    result.error = L"Unsupported archive type: " + archiveType;
+                    return result;
+                }
+            }
             CIntVector excludedFormats;
             CObjectVector<CProperty> props;
             COpenOptions options;

@@ -4,6 +4,7 @@
 #include "pch.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <memory>
@@ -38,6 +39,10 @@ namespace winrt::SevenZip::Gui::implementation
         void OnOverwriteButtonClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
         void OnClosed(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::WindowEventArgs const&);
         void OnRootKeyDown(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const&);
+        void OnAddDialogOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnAddDialogCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnExtractDialogOkClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
+        void OnExtractDialogCancelClick(winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&);
 
     private:
         struct PasswordPromptRequest
@@ -81,9 +86,22 @@ namespace winrt::SevenZip::Gui::implementation
         void ShowCommandError(std::wstring message, int exitCode);
         void StartOperation(const Core::ExtractRequest& request, bool testMode);
         void StartUpdateOperation(Core::UpdateRequest request);
-        void ShowProgressUi(std::wstring subtitle, const std::wstring& archivePath);
+        // -ad dialogs (Add to archive / Extract files...).
+        void ShowAddDialog(Core::UpdateRequest request, const std::wstring& initialFormat, bool appendExtension);
+        void ShowExtractDialog(Core::ExtractRequest request);
+        void ShowProgressUi(std::wstring subtitle, const std::wstring& archivePath, bool isUpdateOperation);
         void UpdateProgressUi(const Core::UpdateProgress& progress);
         void OnUpdateDone(const Core::UpdateResult& result);
+
+        // Progress view helpers (shared by extract/update/hash/benchmark).
+        void ResetProgressStats();
+        void ConfigureStatRows();
+        void StartProgressClock();
+        void StopProgressClock();
+        void RefreshProgressView();
+        void UpdateWindowTitle(int percent);
+        void ResizeProgressWindow();
+        std::wstring LocalizePhase(const std::wstring& phase) const;
 
         // Phase 3: hashing and benchmark
         enum class AuxMode { None, Hash, Benchmark };
@@ -123,6 +141,20 @@ namespace winrt::SevenZip::Gui::implementation
         UI::ExtractService m_extract;
         UI::UpdateService m_update;
 
+        // Progress view state.
+        winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_refreshTimer{ nullptr };
+        std::chrono::steady_clock::time_point m_progressStart{};
+        std::wstring m_operationTitle;
+        std::wstring m_statusPhase;
+        std::uint64_t m_statTotalBytes = 0;
+        std::uint64_t m_statCompletedBytes = 0;
+        std::uint64_t m_statTotalItems = 0;
+        std::uint64_t m_statCompletedItems = 0;
+        std::uint64_t m_statProcessedBytes = 0;
+        std::uint64_t m_statPackedBytes = 0;
+        bool m_statIndeterminate = false;
+        bool m_canceling = false;
+
         AuxMode m_auxMode = AuxMode::None;
         std::thread m_auxThread;
         std::atomic<bool> m_auxCancel{ false };
@@ -131,6 +163,9 @@ namespace winrt::SevenZip::Gui::implementation
 
         std::shared_ptr<PasswordPromptRequest> m_pendingPassword;
         std::shared_ptr<OverwritePromptRequest> m_pendingOverwrite;
+        Core::UpdateRequest m_pendingAddRequest;
+        Core::ExtractRequest m_pendingExtractRequest;
+        bool m_pendingAddAppendExtension = false;
     };
 }
 

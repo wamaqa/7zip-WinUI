@@ -169,6 +169,19 @@ namespace SevenZip::UI
         return std::to_wstring(percent) + L"%";
     }
 
+    std::wstring FormatDuration(std::uint64_t totalSeconds)
+    {
+        const std::uint64_t hours = totalSeconds / 3600;
+        const std::uint64_t minutes = (totalSeconds % 3600) / 60;
+        const std::uint64_t seconds = totalSeconds % 60;
+        wchar_t buffer[64]{};
+        std::swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%02llu:%02llu:%02llu",
+            static_cast<unsigned long long>(hours),
+            static_cast<unsigned long long>(minutes),
+            static_cast<unsigned long long>(seconds));
+        return buffer;
+    }
+
     std::wstring FormatExitCode(int exitCode)
     {
         switch (exitCode)

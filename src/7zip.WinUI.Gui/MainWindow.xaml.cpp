@@ -184,11 +184,44 @@ namespace
         return result;
     }
 
-    std::wstring FormatElapsedSeconds(std::uint64_t elapsedMs)
+    std::wstring TrimText(const std::wstring& value)
     {
-        wchar_t buffer[32]{};
-        std::swprintf(buffer, 32, L"%.1f s", static_cast<double>(elapsedMs) / 1000.0);
-        return buffer;
+        size_t begin = 0;
+        size_t end = value.size();
+        while (begin < end && (value[begin] == L' ' || value[begin] == L'\t' || value[begin] == L'\r' || value[begin] == L'\n'))
+        {
+            ++begin;
+        }
+        while (end > begin && (value[end - 1] == L' ' || value[end - 1] == L'\t' || value[end - 1] == L'\r' || value[end - 1] == L'\n'))
+        {
+            --end;
+        }
+        return value.substr(begin, end - begin);
+    }
+
+    std::wstring DefaultExtensionForFormat(const std::wstring& format)
+    {
+        if (format == L"hash")
+        {
+            return L".sha256";
+        }
+        if (const UI::CompressFormatInfo* info = UI::FindCompressFormat(format))
+        {
+            return info->extension;
+        }
+        return L".7z";
+    }
+
+    bool HasFileExtension(const std::wstring& path)
+    {
+        const std::wstring leaf = UI::GetLeafName(path);
+        const size_t dot = leaf.find_last_of(L'.');
+        return dot != std::wstring::npos && dot > 0;
+    }
+
+    bool EqualsNoCase(const std::wstring& a, const std::wstring& b)
+    {
+        return ::CompareStringOrdinal(a.c_str(), static_cast<int>(a.size()), b.c_str(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
     }
 }
 
@@ -209,6 +242,14 @@ namespace winrt::SevenZip::Gui::implementation
         ApplyLanguage();
         SetupKeyboardAccelerators();
 
+        RootGrid().Loaded([this, alive = m_alive](IInspectable const&, RoutedEventArgs const&)
+        {
+            if (alive->load())
+            {
+                ResizeProgressWindow();
+            }
+        });
+
         TitleText().Text(L"7-Zip");
         RunFromCommandLine();
     }
@@ -216,6 +257,7 @@ namespace winrt::SevenZip::Gui::implementation
     void MainWindow::OnClosed(IInspectable const&, WindowEventArgs const&)
     {
         m_alive->store(false);
+        StopProgressClock();
         if (m_pendingPassword)
         {
             auto request = m_pendingPassword;
@@ -307,6 +349,16 @@ namespace winrt::SevenZip::Gui::implementation
             if (request.action == Core::UpdateAction::Rename && request.renames.empty())
             {
                 ShowCommandError(L"No rename pairs specified", 7);
+                return;
+            }
+            if (parsed.addExtension && !parsed.noExtension && !HasFileExtension(request.archivePath))
+            {
+                request.archivePath += DefaultExtensionForFormat(request.compress.format);
+            }
+            if (parsed.showDialog && request.action == Core::UpdateAction::Add)
+            {
+                const std::wstring initialFormat = parsed.archiveType.empty() ? L"7z" : parsed.archiveType;
+                ShowAddDialog(std::move(request), initialFormat, parsed.addExtension && !parsed.noExtension);
                 return;
             }
             StartUpdateOperation(std::move(request));
@@ -402,6 +454,17 @@ namespace winrt::SevenZip::Gui::implementation
             request.passwordDefined = true;
             request.password = parsed.password;
         }
+        request.eliminateDuplicateFolder = parsed.eliminateDuplicateFolder;
+        if (!parsed.archiveType.empty())
+        {
+            request.archiveType = parsed.archiveType;
+        }
+
+        if (parsed.showDialog && !request.testMode)
+        {
+            ShowExtractDialog(request);
+            return;
+        }
 
         StartOperation(request, request.testMode);
     }
@@ -409,7 +472,12 @@ namespace winrt::SevenZip::Gui::implementation
     void MainWindow::ShowCommandError(std::wstring message, int exitCode)
     {
         m_active = false;
+        StopProgressClock();
         m_taskbar.Clear();
+        if (ToStd(Title()) != L"7-Zip")
+        {
+            Title(H(L"7-Zip"));
+        }
         SubtitleText().Text(H(L"Exit code " + std::to_wstring(exitCode)));
         ArchiveText().Text(L"");
         CurrentItemText().Text(L"");
@@ -427,7 +495,7 @@ namespace winrt::SevenZip::Gui::implementation
         m_testMode = testMode;
         m_outputDir = request.outputDir;
         m_messages.clear();
-        ShowProgressUi(UI::GetUiString(testMode ? UI::UiString::SubtitleTestingArchive : UI::UiString::SubtitleExtractingArchive, m_uiLanguage), MakeFullPath(request.archivePath));
+        ShowProgressUi(UI::GetUiString(testMode ? UI::UiString::SubtitleTestingArchive : UI::UiString::SubtitleExtractingArchive, m_uiLanguage), MakeFullPath(request.archivePath), false);
 
         auto alive = m_alive;
         auto dispatcher = m_dispatcher;
@@ -486,31 +554,266 @@ namespace winrt::SevenZip::Gui::implementation
             });
     }
 
-    void MainWindow::ShowProgressUi(std::wstring subtitle, const std::wstring& archivePath)
+    void MainWindow::ShowProgressUi(std::wstring subtitle, const std::wstring& archivePath, bool isUpdateOperation)
     {
         m_archivePath = archivePath;
-        m_isUpdate = false;
+        m_isUpdate = isUpdateOperation;
         m_auxMode = AuxMode::None;
         OutputScroll().Visibility(Visibility::Collapsed);
         OutputText().Text(L"");
-        ProgressBar().Visibility(Visibility::Visible);
+        MessageText().Text(L"");
+        MessageText().Visibility(Visibility::Collapsed);
+        m_messages.clear();
 
         TitleText().Text(L"7-Zip");
         SubtitleText().Text(H(subtitle));
         ArchiveText().Text(H(archivePath));
         ProgressBar().Visibility(Visibility::Visible);
-        ProgressBar().IsIndeterminate(true);
         ProgressBar().Value(0);
-        CurrentItemText().Text(L"Preparing...");
-        StatusText().Text(L"");
-        MessageText().Text(L"");
-        MessageText().Visibility(Visibility::Collapsed);
+        CurrentItemText().Text(L"");
         OpenFolderButton().Visibility(Visibility::Collapsed);
         CancelButton().IsEnabled(true);
         CancelButton().Visibility(Visibility::Visible);
         CloseButton().Visibility(Visibility::Collapsed);
-        if (!m_taskbarHwndReady) InitializeTaskbar();
+
+        ResetProgressStats();
+        m_operationTitle = subtitle;
+        m_statusPhase = isUpdateOperation
+            ? LocalizePhase(L"Preparing")
+            : UI::GetUiString(m_testMode ? UI::UiString::StatusTesting : UI::UiString::StatusExtracting, m_uiLanguage);
+        StatusText().Text(H(m_statusPhase));
+        ConfigureStatRows();
+        StartProgressClock();
+        RefreshProgressView();
+
+        if (!m_taskbarHwndReady)
+        {
+            InitializeTaskbar();
+        }
         m_taskbar.SetIndeterminate();
+    }
+
+    void MainWindow::ResetProgressStats()
+    {
+        m_statTotalBytes = 0;
+        m_statCompletedBytes = 0;
+        m_statTotalItems = 0;
+        m_statCompletedItems = 0;
+        m_statProcessedBytes = 0;
+        m_statPackedBytes = 0;
+        m_statIndeterminate = (m_auxMode == AuxMode::Benchmark);
+        m_operationTitle.clear();
+        m_statusPhase.clear();
+        m_canceling = false;
+    }
+
+    void MainWindow::ConfigureStatRows()
+    {
+        const bool isBenchmark = (m_auxMode == AuxMode::Benchmark);
+        const bool isCompression = m_isUpdate && (m_updateAction == Core::UpdateAction::Add || m_updateAction == Core::UpdateAction::Update);
+        const Visibility detailVisibility = isBenchmark ? Visibility::Collapsed : Visibility::Visible;
+        RemainingRow().Visibility(detailVisibility);
+        FilesRow().Visibility(detailVisibility);
+        TotalSizeRow().Visibility(detailVisibility);
+        SpeedRow().Visibility(Visibility::Visible);
+        ProcessedRow().Visibility(Visibility::Visible);
+        PackedRow().Visibility(isCompression ? Visibility::Visible : Visibility::Collapsed);
+        RatioRow().Visibility(isCompression ? Visibility::Visible : Visibility::Collapsed);
+    }
+
+    void MainWindow::StartProgressClock()
+    {
+        m_progressStart = std::chrono::steady_clock::now();
+        if (!m_refreshTimer)
+        {
+            m_refreshTimer = m_dispatcher.CreateTimer();
+            m_refreshTimer.Interval(std::chrono::milliseconds(500));
+            auto alive = m_alive;
+            m_refreshTimer.Tick([this, alive](winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer const&, IInspectable const&)
+            {
+                if (!alive->load())
+                {
+                    return;
+                }
+                if (m_active || m_auxActive)
+                {
+                    RefreshProgressView();
+                }
+                else
+                {
+                    StopProgressClock();
+                }
+            });
+        }
+        if (!m_refreshTimer.IsRunning())
+        {
+            m_refreshTimer.Start();
+        }
+    }
+
+    void MainWindow::StopProgressClock()
+    {
+        if (m_refreshTimer && m_refreshTimer.IsRunning())
+        {
+            m_refreshTimer.Stop();
+        }
+    }
+
+    std::wstring MainWindow::LocalizePhase(const std::wstring& phase) const
+    {
+        UI::UiString id = UI::UiString::StatusPreparing;
+        if (phase == L"Scanning files") id = UI::UiString::StatusScanningFiles;
+        else if (phase == L"Opening archive") id = UI::UiString::StatusOpeningArchive;
+        else if (phase == L"Creating archive") id = UI::UiString::StatusCreatingArchive;
+        else if (phase == L"Updating archive") id = UI::UiString::StatusUpdatingArchive;
+        else if (phase == L"Adding files") id = UI::UiString::StatusAddingFiles;
+        else if (phase == L"Deleting items") id = UI::UiString::StatusDeletingItems;
+        else if (phase == L"Deleting source files") id = UI::UiString::StatusDeletingSourceFiles;
+        else if (phase == L"Hashing files") id = UI::UiString::StatusHashingFiles;
+        else if (phase == L"Compressing") id = UI::UiString::StatusCompressing;
+        else if (phase == L"Decompressing") id = UI::UiString::StatusDecompressing;
+        else return phase;
+        return UI::GetUiString(id, m_uiLanguage);
+    }
+
+    void MainWindow::UpdateWindowTitle(int percent)
+    {
+        std::wstring title;
+        if (percent >= 0)
+        {
+            title = std::to_wstring(percent) + L"% ";
+        }
+        if (!m_operationTitle.empty())
+        {
+            title += m_operationTitle + L" - ";
+        }
+        title += L"7-Zip";
+        if (ToStd(Title()) != title)
+        {
+            Title(H(title));
+        }
+    }
+
+    void MainWindow::RefreshProgressView()
+    {
+        if (!m_active && !m_auxActive)
+        {
+            return;
+        }
+        const auto elapsedTicks = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_progressStart).count();
+        const std::uint64_t elapsedMs = elapsedTicks > 0 ? static_cast<std::uint64_t>(elapsedTicks) : 0;
+        ElapsedValue().Text(H(UI::FormatDuration(elapsedMs / 1000)));
+
+        const std::uint64_t activityBytes = m_statCompletedBytes > 0 ? m_statCompletedBytes : m_statProcessedBytes;
+        std::uint64_t bytesPerSec = 0;
+        if (activityBytes > 0 && elapsedMs > 0)
+        {
+            bytesPerSec = activityBytes * 1000 / elapsedMs;
+        }
+        SpeedValue().Text(H(bytesPerSec > 0 ? UI::FormatByteSize(bytesPerSec) + L"/s" : L"\u2014"));
+
+        std::wstring remainingText = L"\u2014";
+        if (m_statTotalBytes > 0)
+        {
+            if (m_statCompletedBytes >= m_statTotalBytes)
+            {
+                remainingText = UI::FormatDuration(0);
+            }
+            else if (m_statCompletedBytes > 0 && elapsedMs > 0)
+            {
+                const double remainingMs = static_cast<double>(elapsedMs) * static_cast<double>(m_statTotalBytes - m_statCompletedBytes) / static_cast<double>(m_statCompletedBytes);
+                remainingText = UI::FormatDuration(static_cast<std::uint64_t>(remainingMs / 1000.0));
+            }
+        }
+        RemainingValue().Text(H(remainingText));
+
+        if (m_statTotalItems > 0)
+        {
+            FilesValue().Text(H(UI::FormatCount(m_statCompletedItems) + L" / " + UI::FormatCount(m_statTotalItems)));
+        }
+        else if (m_statCompletedItems > 0)
+        {
+            FilesValue().Text(H(UI::FormatCount(m_statCompletedItems)));
+        }
+        else
+        {
+            FilesValue().Text(L"\u2014");
+        }
+
+        TotalSizeValue().Text(H(m_statTotalBytes > 0 ? UI::FormatByteSize(m_statTotalBytes) : L"\u2014"));
+        ProcessedValue().Text(H(UI::FormatByteSize(m_statProcessedBytes)));
+        PackedValue().Text(H(m_statPackedBytes > 0 ? UI::FormatByteSize(m_statPackedBytes) : L"\u2014"));
+        if (m_statProcessedBytes > 0 && m_statPackedBytes > 0)
+        {
+            const std::uint64_t ratio = m_statPackedBytes * 100 / m_statProcessedBytes;
+            RatioValue().Text(H(std::to_wstring(ratio) + L"%"));
+        }
+        else
+        {
+            RatioValue().Text(L"\u2014");
+        }
+
+        double percent = 0.0;
+        bool determined = false;
+        if (!m_statIndeterminate)
+        {
+            if (m_statTotalBytes > 0)
+            {
+                determined = true;
+                const std::uint64_t clamped = (std::min)(m_statCompletedBytes, m_statTotalBytes);
+                percent = 100.0 * static_cast<double>(clamped) / static_cast<double>(m_statTotalBytes);
+            }
+            else if (m_statTotalItems > 0)
+            {
+                determined = true;
+                const std::uint64_t clamped = (std::min)(m_statCompletedItems, m_statTotalItems);
+                percent = 100.0 * static_cast<double>(clamped) / static_cast<double>(m_statTotalItems);
+            }
+        }
+        if (determined)
+        {
+            percent = (std::min)(100.0, (std::max)(0.0, percent));
+            ProgressBar().IsIndeterminate(false);
+            ProgressBar().Value(percent);
+            if (m_statTotalBytes > 0)
+            {
+                m_taskbar.SetProgress(m_statCompletedBytes, m_statTotalBytes);
+            }
+            else
+            {
+                m_taskbar.SetProgress(m_statCompletedItems, m_statTotalItems);
+            }
+            UpdateWindowTitle(static_cast<int>(percent));
+        }
+        else
+        {
+            ProgressBar().IsIndeterminate(true);
+            m_taskbar.SetIndeterminate();
+            UpdateWindowTitle(-1);
+        }
+    }
+
+    void MainWindow::ResizeProgressWindow()
+    {
+        try
+        {
+            double scale = 1.0;
+            if (auto const root = RootGrid().XamlRoot())
+            {
+                scale = root.RasterizationScale();
+            }
+            if (scale <= 0.0)
+            {
+                scale = 1.0;
+            }
+            winrt::Windows::Graphics::SizeInt32 size{};
+            size.Width = static_cast<std::int32_t>(620.0 * scale + 0.5);
+            size.Height = static_cast<std::int32_t>(480.0 * scale + 0.5);
+            this->AppWindow().Resize(size);
+        }
+        catch (...)
+        {
+        }
     }
 
     void MainWindow::StartUpdateOperation(Core::UpdateRequest request)
@@ -523,15 +826,15 @@ namespace winrt::SevenZip::Gui::implementation
         m_outputDir = UI::GetParentPath(request.archivePath);
         m_messages.clear();
 
-        std::wstring subtitle = L"Updating archive";
+        std::wstring subtitle = UI::GetUiString(UI::UiString::SubtitleUpdatingArchive, m_uiLanguage);
         switch (request.action)
         {
-        case Core::UpdateAction::Add: subtitle = L"Creating / updating archive"; break;
-        case Core::UpdateAction::Update: subtitle = L"Updating archive"; break;
-        case Core::UpdateAction::Delete: subtitle = L"Deleting items"; break;
-        case Core::UpdateAction::Rename: subtitle = L"Renaming items"; break;
+        case Core::UpdateAction::Add: subtitle = UI::GetUiString(UI::UiString::SubtitleCompressing, m_uiLanguage); break;
+        case Core::UpdateAction::Update: subtitle = UI::GetUiString(UI::UiString::SubtitleUpdatingArchive, m_uiLanguage); break;
+        case Core::UpdateAction::Delete: subtitle = UI::GetUiString(UI::UiString::SubtitleDeletingItems, m_uiLanguage); break;
+        case Core::UpdateAction::Rename: subtitle = UI::GetUiString(UI::UiString::SubtitleRenamingItems, m_uiLanguage); break;
         }
-        ShowProgressUi(subtitle, request.archivePath);
+        ShowProgressUi(subtitle, request.archivePath, true);
 
         auto alive = m_alive;
         auto dispatcher = m_dispatcher;
@@ -588,51 +891,38 @@ namespace winrt::SevenZip::Gui::implementation
         {
             return;
         }
-        if (!progress.phase.empty())
+        if (!progress.phase.empty() && !m_canceling)
         {
-            SubtitleText().Text(H(progress.phase));
+            const std::wstring phase = LocalizePhase(progress.phase);
+            if (phase != m_statusPhase)
+            {
+                m_statusPhase = phase;
+                StatusText().Text(H(phase));
+            }
         }
         if (!progress.currentItem.empty())
         {
             CurrentItemText().Text(H(progress.currentItem));
         }
-        if (progress.totalBytes > 0)
-        {
-            ProgressBar().IsIndeterminate(false);
-            const double percent = 100.0 * static_cast<double>(progress.completedBytes) / static_cast<double>(progress.totalBytes);
-            ProgressBar().Value((std::min)(100.0, (std::max)(0.0, percent)));
-            m_taskbar.SetProgress(progress.completedBytes, progress.totalBytes);
-        }
-        else
-        {
-            ProgressBar().IsIndeterminate(true);
-            m_taskbar.SetIndeterminate();
-        }
-
-        std::wstring status = progress.phase;
-        if (progress.totalBytes > 0)
-        {
-            if (!status.empty())
-            {
-                status += L"  -  ";
-            }
-            status += UI::FormatByteSize(progress.completedBytes) + L" / " + UI::FormatByteSize(progress.totalBytes);
-            const std::wstring percent = UI::FormatPercent(progress.completedBytes, progress.totalBytes);
-            if (!percent.empty())
-            {
-                status += L"  (" + percent + L")";
-            }
-        }
-        StatusText().Text(H(status));
+        m_statTotalBytes = progress.totalBytes;
+        m_statCompletedBytes = progress.completedBytes;
+        m_statTotalItems = progress.totalItems;
+        m_statCompletedItems = progress.completedItems;
+        m_statProcessedBytes = progress.processedBytes > 0 ? progress.processedBytes : progress.completedBytes;
+        m_statPackedBytes = progress.packedBytes;
+        RefreshProgressView();
     }
 
     void MainWindow::OnUpdateDone(const Core::UpdateResult& result)
     {
+        RefreshProgressView();
         m_active = false;
+        StopProgressClock();
         m_taskbar.Clear();
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
+        Title(H(L"7-Zip"));
 
         if (result.ok)
         {
@@ -665,19 +955,19 @@ namespace winrt::SevenZip::Gui::implementation
                 status += L"  Warnings: " + std::to_wstring(result.errors) + L".";
             }
             StatusText().Text(H(status));
-            SubtitleText().Text(L"Completed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage)));
             OpenFolderButton().Visibility((!m_outputDir.empty() && Core::IsDirectory(m_outputDir)) ? Visibility::Visible : Visibility::Collapsed);
             ShowToastNotification(UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage), status);
         }
         else if (result.canceled)
         {
             StatusText().Text(L"Operation canceled by user.");
-            SubtitleText().Text(L"Canceled");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCanceled, m_uiLanguage)));
         }
         else
         {
             StatusText().Text(H(L"Operation failed (" + UI::FormatExitCode(result.exitCode) + L"): " + result.errorMessage));
-            SubtitleText().Text(L"Failed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusFailed, m_uiLanguage)));
             if (m_messages.empty() && !result.errorMessage.empty())
             {
                 AppendMessage(result.errorMessage);
@@ -695,34 +985,13 @@ namespace winrt::SevenZip::Gui::implementation
         {
             CurrentItemText().Text(H(progress.currentItem));
         }
-        if (progress.totalBytes > 0)
-        {
-            ProgressBar().IsIndeterminate(false);
-            const double percent = 100.0 * static_cast<double>(progress.completedBytes) / static_cast<double>(progress.totalBytes);
-            ProgressBar().Value((std::min)(100.0, (std::max)(0.0, percent)));
-            m_taskbar.SetProgress(progress.completedBytes, progress.totalBytes);
-        }
-        else
-        {
-            ProgressBar().IsIndeterminate(true);
-            m_taskbar.SetIndeterminate();
-        }
-
-        std::wstring status = UI::FormatByteSize(progress.completedBytes);
-        if (progress.totalBytes > 0)
-        {
-            status += L" / " + UI::FormatByteSize(progress.totalBytes);
-            const std::wstring percent = UI::FormatPercent(progress.completedBytes, progress.totalBytes);
-            if (!percent.empty())
-            {
-                status += L"  (" + percent + L")";
-            }
-        }
-        if (progress.completedFiles > 0)
-        {
-            status += L"  -  " + UI::FormatCount(progress.completedFiles) + L" items";
-        }
-        StatusText().Text(H(status));
+        m_statTotalBytes = progress.totalBytes;
+        m_statCompletedBytes = progress.completedBytes;
+        m_statTotalItems = progress.totalFiles;
+        m_statCompletedItems = progress.completedFiles;
+        m_statProcessedBytes = progress.completedBytes;
+        m_statPackedBytes = 0;
+        RefreshProgressView();
     }
 
     void MainWindow::AppendMessage(const std::wstring& message)
@@ -743,11 +1012,14 @@ namespace winrt::SevenZip::Gui::implementation
 
     void MainWindow::OnDone(const Core::ExtractResult& result)
     {
+        RefreshProgressView();
         m_active = false;
+        StopProgressClock();
         m_taskbar.Clear();
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
+        Title(H(L"7-Zip"));
 
         if (result.ok)
         {
@@ -758,19 +1030,19 @@ namespace winrt::SevenZip::Gui::implementation
                 + UI::FormatCount(result.folders) + L" folders, "
                 + UI::FormatByteSize(result.unpackSize) + L".";
             StatusText().Text(H(status));
-            SubtitleText().Text(result.testMode ? L"Test completed" : L"Extraction completed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage)));
             OpenFolderButton().Visibility((!result.testMode && !m_outputDir.empty() && Core::IsDirectory(m_outputDir)) ? Visibility::Visible : Visibility::Collapsed);
             ShowToastNotification(UI::GetUiString(result.testMode ? UI::UiString::TitleTesting : UI::UiString::TitleExtracting, m_uiLanguage), status);
         }
         else if (result.canceled)
         {
             StatusText().Text(L"Operation canceled by user.");
-            SubtitleText().Text(L"Canceled");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCanceled, m_uiLanguage)));
         }
         else
         {
             StatusText().Text(H(L"Operation failed (" + UI::FormatExitCode(result.exitCode) + L"): " + result.errorMessage));
-            SubtitleText().Text(L"Failed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusFailed, m_uiLanguage)));
             if (m_messages.empty() && !result.errorMessage.empty())
             {
                 AppendMessage(result.errorMessage);
@@ -785,7 +1057,9 @@ namespace winrt::SevenZip::Gui::implementation
             return;
         }
         CancelButton().IsEnabled(false);
-        StatusText().Text(L"Canceling...");
+        m_canceling = true;
+        m_statusPhase = UI::GetUiString(UI::UiString::StatusCanceling, m_uiLanguage);
+        StatusText().Text(H(m_statusPhase));
         if (m_auxMode != AuxMode::None)
         {
             m_auxCancel.store(true);
@@ -830,23 +1104,36 @@ namespace winrt::SevenZip::Gui::implementation
 
     void MainWindow::ShowAuxUi(const std::wstring& subtitle, const std::wstring& summary)
     {
-        TitleText().Text(L"7-Zip");
-        SubtitleText().Text(H(subtitle));
-        ArchiveText().Text(H(summary));
-        ProgressBar().Visibility(Visibility::Visible);
-        ProgressBar().IsIndeterminate(true);
-        ProgressBar().Value(0);
-        CurrentItemText().Text(L"Preparing...");
-        StatusText().Text(L"");
+        m_isUpdate = false;
         MessageText().Text(L"");
         MessageText().Visibility(Visibility::Collapsed);
         OutputText().Text(L"");
         OutputScroll().Visibility(Visibility::Collapsed);
+        m_messages.clear();
+
+        TitleText().Text(L"7-Zip");
+        SubtitleText().Text(H(subtitle));
+        ArchiveText().Text(H(summary));
+        ProgressBar().Visibility(Visibility::Visible);
+        ProgressBar().Value(0);
+        CurrentItemText().Text(L"");
         OpenFolderButton().Visibility(Visibility::Collapsed);
         CancelButton().IsEnabled(true);
         CancelButton().Visibility(Visibility::Visible);
         CloseButton().Visibility(Visibility::Collapsed);
-        if (!m_taskbarHwndReady) InitializeTaskbar();
+
+        ResetProgressStats();
+        m_operationTitle = subtitle;
+        m_statusPhase = LocalizePhase(L"Preparing");
+        StatusText().Text(H(m_statusPhase));
+        ConfigureStatRows();
+        StartProgressClock();
+        RefreshProgressView();
+
+        if (!m_taskbarHwndReady)
+        {
+            InitializeTaskbar();
+        }
         m_taskbar.SetIndeterminate();
     }
 
@@ -965,54 +1252,39 @@ namespace winrt::SevenZip::Gui::implementation
         {
             return;
         }
+        if (!progress.phase.empty() && !m_canceling)
+        {
+            const std::wstring phase = LocalizePhase(progress.phase);
+            if (phase != m_statusPhase)
+            {
+                m_statusPhase = phase;
+                StatusText().Text(H(phase));
+            }
+        }
         if (!progress.currentItem.empty())
         {
             CurrentItemText().Text(H(progress.currentItem));
         }
-        if (progress.totalBytes > 0)
-        {
-            ProgressBar().IsIndeterminate(false);
-            const double percent = 100.0 * static_cast<double>(progress.completedBytes) / static_cast<double>(progress.totalBytes);
-            ProgressBar().Value((std::min)(100.0, (std::max)(0.0, percent)));
-            m_taskbar.SetProgress(progress.completedBytes, progress.totalBytes);
-        }
-        else
-        {
-            ProgressBar().IsIndeterminate(true);
-            m_taskbar.SetIndeterminate();
-        }
-
-        std::wstring status = progress.phase;
-        if (progress.totalBytes > 0)
-        {
-            if (!status.empty()) status += L"  -  ";
-            status += UI::FormatByteSize(progress.completedBytes) + L" / " + UI::FormatByteSize(progress.totalBytes);
-            const std::wstring percentText = UI::FormatPercent(progress.completedBytes, progress.totalBytes);
-            if (!percentText.empty())
-            {
-                status += L"  (" + percentText + L")";
-            }
-        }
-        if (progress.completedFiles > 0)
-        {
-            status += L"  -  " + UI::FormatCount(progress.completedFiles);
-            if (progress.totalFiles > 0)
-            {
-                status += L" / " + UI::FormatCount(progress.totalFiles);
-            }
-            status += L" files";
-        }
-        StatusText().Text(H(status));
+        m_statTotalBytes = progress.totalBytes;
+        m_statCompletedBytes = progress.completedBytes;
+        m_statTotalItems = progress.totalFiles;
+        m_statCompletedItems = progress.completedFiles;
+        m_statProcessedBytes = progress.completedBytes;
+        m_statPackedBytes = 0;
+        RefreshProgressView();
     }
 
     void MainWindow::OnHashDone(const Core::HashResult& result)
     {
+        RefreshProgressView();
         m_auxActive = false;
+        StopProgressClock();
         m_taskbar.Clear();
         m_auxMode = AuxMode::None;
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
+        Title(H(L"7-Zip"));
 
         if (result.ok)
         {
@@ -1038,18 +1310,18 @@ namespace winrt::SevenZip::Gui::implementation
                 status += L"  Errors: " + std::to_wstring(result.errors) + L".";
             }
             StatusText().Text(H(status));
-            SubtitleText().Text(L"Completed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage)));
             ShowToastNotification(UI::GetUiString(UI::UiString::TitleHashing, m_uiLanguage), status);
         }
         else if (result.canceled)
         {
             StatusText().Text(L"Operation canceled by user.");
-            SubtitleText().Text(L"Canceled");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCanceled, m_uiLanguage)));
         }
         else
         {
             StatusText().Text(H(L"Hashing failed (" + UI::FormatExitCode(result.exitCode) + L"): " + result.errorMessage));
-            SubtitleText().Text(L"Failed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusFailed, m_uiLanguage)));
             if (m_messages.empty() && !result.errorMessage.empty())
             {
                 AppendMessage(result.errorMessage);
@@ -1126,27 +1398,35 @@ namespace winrt::SevenZip::Gui::implementation
         {
             return;
         }
-        ProgressBar().IsIndeterminate(true);
+        if (!progress.phase.empty() && !m_canceling)
+        {
+            const std::wstring phase = LocalizePhase(progress.phase);
+            if (phase != m_statusPhase)
+            {
+                m_statusPhase = phase;
+                StatusText().Text(H(phase));
+            }
+        }
         if (!progress.currentLine.empty())
         {
             CurrentItemText().Text(H(progress.currentLine));
         }
-        std::wstring status = progress.phase + L"  -  " + FormatElapsedSeconds(progress.elapsedMs);
-        if (progress.processedBytes > 0)
-        {
-            status += L"  -  " + UI::FormatByteSize(progress.processedBytes);
-        }
-        StatusText().Text(H(status));
+        m_statProcessedBytes = progress.processedBytes;
+        m_statCompletedBytes = progress.processedBytes;
+        RefreshProgressView();
     }
 
     void MainWindow::OnBenchDone(const Core::BenchmarkResult& result)
     {
+        RefreshProgressView();
         m_auxActive = false;
+        StopProgressClock();
         m_taskbar.Clear();
         m_auxMode = AuxMode::None;
         CancelButton().Visibility(Visibility::Collapsed);
         CloseButton().Visibility(Visibility::Visible);
         ProgressBar().IsIndeterminate(false);
+        Title(H(L"7-Zip"));
 
         if (result.ok)
         {
@@ -1170,18 +1450,18 @@ namespace winrt::SevenZip::Gui::implementation
                 }
             }
             StatusText().Text(L"Benchmark completed.");
-            SubtitleText().Text(L"Completed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage)));
             ShowToastNotification(UI::GetUiString(UI::UiString::TitleBenchmark, m_uiLanguage), UI::GetUiString(UI::UiString::StatusCompleted, m_uiLanguage));
         }
         else if (result.canceled)
         {
             StatusText().Text(L"Operation canceled by user.");
-            SubtitleText().Text(L"Canceled");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusCanceled, m_uiLanguage)));
         }
         else
         {
             StatusText().Text(H(L"Benchmark failed (" + UI::FormatExitCode(result.exitCode) + L"): " + result.errorMessage));
-            SubtitleText().Text(L"Failed");
+            SubtitleText().Text(H(UI::GetUiString(UI::UiString::StatusFailed, m_uiLanguage)));
             if (m_messages.empty() && !result.errorMessage.empty())
             {
                 AppendMessage(result.errorMessage);
@@ -1277,6 +1557,15 @@ namespace winrt::SevenZip::Gui::implementation
         {
             winrt::Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(element, H(text));
         };
+
+        ElapsedLabel().Text(H(T(UI::UiString::LabelElapsed)));
+        RemainingLabel().Text(H(T(UI::UiString::LabelRemaining)));
+        FilesLabel().Text(H(T(UI::UiString::LabelFiles)));
+        TotalSizeLabel().Text(H(T(UI::UiString::LabelTotalSize)));
+        SpeedLabel().Text(H(T(UI::UiString::LabelSpeed)));
+        ProcessedLabel().Text(H(T(UI::UiString::LabelProcessed)));
+        PackedLabel().Text(H(T(UI::UiString::LabelPackedSize)));
+        RatioLabel().Text(H(T(UI::UiString::LabelRatio)));
 
         OpenFolderButton().Content(winrt::box_value(H(T(UI::UiString::ButtonOpenFolder))));
         CancelButton().Content(winrt::box_value(H(T(UI::UiString::ButtonCancel))));
@@ -1480,5 +1769,182 @@ namespace winrt::SevenZip::Gui::implementation
             else answer = Core::OverwriteAnswer::Cancel;
         }
         request->TryResolve(answer);
+    }
+
+    // ---- -ad dialogs: Add to archive / Extract files... ----
+
+    void MainWindow::ShowAddDialog(Core::UpdateRequest request, const std::wstring& initialFormat, bool appendExtension)
+    {
+        m_pendingAddRequest = std::move(request);
+        m_pendingAddAppendExtension = appendExtension;
+
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        AddDialogTitle().Text(H(zh ? L"添加到压缩包" : L"Add to archive"));
+        AddDialogArchiveLabel().Text(H(zh ? L"压缩包" : L"Archive"));
+        AddDialogFormatLabel().Text(H(zh ? L"压缩包格式" : L"Archive format"));
+        AddDialogLevelLabel().Text(H(zh ? L"压缩级别" : L"Compression level"));
+        AddDialogPasswordLabel().Text(H(zh ? L"密码（可选）" : L"Password (optional)"));
+        AddDialogInfo().Text(H(zh ? L"将所选项目添加到新压缩包或已有压缩包中。" : L"Adds the selected items to a new or existing archive."));
+        AddDialogOkButton().Content(winrt::box_value(H(zh ? L"确定" : L"OK")));
+        AddDialogCancelButton().Content(winrt::box_value(H(zh ? L"取消" : L"Cancel")));
+
+        AddDialogArchiveBox().Text(H(m_pendingAddRequest.archivePath));
+        AddDialogPasswordBox().Password(L"");
+
+        AddDialogFormatCombo().Items().Clear();
+        const auto& formats = UI::GetCompressFormats();
+        int formatIndex = 0;
+        for (size_t i = 0; i < formats.size(); ++i)
+        {
+            AddDialogFormatCombo().Items().Append(winrt::box_value(H(formats[i].displayName)));
+            if (EqualsNoCase(formats[i].id, initialFormat))
+            {
+                formatIndex = static_cast<int>(i);
+            }
+        }
+        AddDialogFormatCombo().SelectedIndex(formatIndex);
+
+        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
+        (void)kLevels;
+        AddDialogLevelCombo().Items().Clear();
+        for (UI::UiString id : { UI::UiString::LevelStore, UI::UiString::LevelFastest, UI::UiString::LevelFast, UI::UiString::LevelNormal, UI::UiString::LevelMaximum, UI::UiString::LevelUltra })
+        {
+            AddDialogLevelCombo().Items().Append(winrt::box_value(H(UI::GetUiString(id, m_uiLanguage))));
+        }
+        AddDialogLevelCombo().SelectedIndex(3);
+
+        AddDialogOverlay().Visibility(Visibility::Visible);
+        AddDialogArchiveBox().Focus(FocusState::Programmatic);
+    }
+
+    void MainWindow::OnAddDialogOkClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        Core::UpdateRequest request = std::move(m_pendingAddRequest);
+        m_pendingAddRequest = {};
+
+        std::wstring archivePath = TrimText(ToStd(AddDialogArchiveBox().Text()));
+        if (archivePath.empty())
+        {
+            return;
+        }
+        archivePath = MakeFullPath(archivePath);
+
+        const auto& formats = UI::GetCompressFormats();
+        const int formatIndex = AddDialogFormatCombo().SelectedIndex();
+        std::wstring format = (formatIndex >= 0 && static_cast<size_t>(formatIndex) < formats.size())
+            ? formats[static_cast<size_t>(formatIndex)].id
+            : std::wstring(L"7z");
+        if (m_pendingAddAppendExtension)
+        {
+            const std::wstring newExt = DefaultExtensionForFormat(format);
+            // The dialog is pre-filled with a ".7z" name; follow the selected format.
+            if (!HasFileExtension(archivePath))
+            {
+                archivePath += newExt;
+            }
+            else if (archivePath.size() > 3 && ::CompareStringOrdinal(archivePath.c_str() + archivePath.size() - 3, 3, L".7z", 3, TRUE) == CSTR_EQUAL)
+            {
+                archivePath = archivePath.substr(0, archivePath.size() - 3) + newExt;
+            }
+        }
+
+        static const int kLevels[] = { 0, 1, 3, 5, 7, 9 };
+        const int levelIndex = AddDialogLevelCombo().SelectedIndex();
+        const int level = (levelIndex >= 0 && levelIndex < static_cast<int>(std::size(kLevels))) ? kLevels[levelIndex] : 5;
+
+        request.archivePath = archivePath;
+        request.compress.format = format;
+        request.compress.level = level;
+        const std::wstring password = ToStd(AddDialogPasswordBox().Password());
+        if (!password.empty())
+        {
+            request.compress.passwordDefined = true;
+            request.compress.password = password;
+        }
+
+        AddDialogOverlay().Visibility(Visibility::Collapsed);
+        AddDialogPasswordBox().Password(L"");
+        m_pendingAddAppendExtension = false;
+        StartUpdateOperation(std::move(request));
+    }
+
+    void MainWindow::OnAddDialogCancelClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        AddDialogOverlay().Visibility(Visibility::Collapsed);
+        m_pendingAddRequest = {};
+        m_pendingAddAppendExtension = false;
+        Close();
+    }
+
+    void MainWindow::ShowExtractDialog(Core::ExtractRequest request)
+    {
+        m_pendingExtractRequest = std::move(request);
+
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        ExtractDialogTitle().Text(H(zh ? L"解压" : L"Extract"));
+        ExtractDialogArchiveText().Text(H(m_pendingExtractRequest.archivePath));
+        ExtractDialogPathLabel().Text(H(zh ? L"目标文件夹" : L"Output folder"));
+        ExtractDialogOverwriteLabel().Text(H(zh ? L"覆盖模式" : L"Overwrite mode"));
+        ExtractDialogOkButton().Content(winrt::box_value(H(zh ? L"确定" : L"OK")));
+        ExtractDialogCancelButton().Content(winrt::box_value(H(zh ? L"取消" : L"Cancel")));
+
+        ExtractDialogPathBox().Text(H(m_pendingExtractRequest.outputDir));
+
+        ExtractDialogOverwriteCombo().Items().Clear();
+        ExtractDialogOverwriteCombo().Items().Append(winrt::box_value(H(zh ? L"询问" : L"Ask")));
+        ExtractDialogOverwriteCombo().Items().Append(winrt::box_value(H(zh ? L"覆盖" : L"Overwrite")));
+        ExtractDialogOverwriteCombo().Items().Append(winrt::box_value(H(zh ? L"跳过" : L"Skip")));
+        ExtractDialogOverwriteCombo().Items().Append(winrt::box_value(H(zh ? L"自动重命名" : L"Auto rename")));
+        int overwriteIndex = 0;
+        switch (m_pendingExtractRequest.overwriteMode)
+        {
+        case Core::OverwriteMode::Overwrite: overwriteIndex = 1; break;
+        case Core::OverwriteMode::Skip: overwriteIndex = 2; break;
+        case Core::OverwriteMode::AutoRename: overwriteIndex = 3; break;
+        case Core::OverwriteMode::Ask:
+        default: overwriteIndex = 0; break;
+        }
+        ExtractDialogOverwriteCombo().SelectedIndex(overwriteIndex);
+
+        ExtractDialogOverlay().Visibility(Visibility::Visible);
+        ExtractDialogPathBox().Focus(FocusState::Programmatic);
+    }
+
+    void MainWindow::OnExtractDialogOkClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        Core::ExtractRequest request = std::move(m_pendingExtractRequest);
+        m_pendingExtractRequest = {};
+
+        std::wstring output = TrimText(ToStd(ExtractDialogPathBox().Text()));
+        if (output.size() >= 2 && output.front() == L'"' && output.back() == L'"')
+        {
+            output = output.substr(1, output.size() - 2);
+        }
+        if (output.empty())
+        {
+            return;
+        }
+        // Keep a "*" component intact: Core replaces it with the archive name.
+        if (output.find(L'*') == std::wstring::npos)
+        {
+            output = MakeFullPath(output);
+        }
+
+        static const Core::OverwriteMode kModes[] = {
+            Core::OverwriteMode::Ask, Core::OverwriteMode::Overwrite,
+            Core::OverwriteMode::Skip, Core::OverwriteMode::AutoRename };
+        const int modeIndex = ExtractDialogOverwriteCombo().SelectedIndex();
+        request.outputDir = output;
+        request.overwriteMode = (modeIndex >= 0 && modeIndex < 4) ? kModes[modeIndex] : Core::OverwriteMode::Ask;
+
+        ExtractDialogOverlay().Visibility(Visibility::Collapsed);
+        StartOperation(request, false);
+    }
+
+    void MainWindow::OnExtractDialogCancelClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        ExtractDialogOverlay().Visibility(Visibility::Collapsed);
+        m_pendingExtractRequest = {};
+        Close();
     }
 }

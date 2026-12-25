@@ -5,6 +5,7 @@
 
 #include "7zCrc.h"
 #include "XzCrc64.h"
+#include "7zip/UI/Common/HashCalc.h"
 
 using namespace NWindows;
 
@@ -30,6 +31,9 @@ namespace SevenZip::Core::Internal
             auto* codecs = new CCodecs();
             if (codecs->Load() == S_OK)
             {
+                // 7zG/7zFM register the in-memory "hash" archive handler (a -thash, t -thash)
+                // after loading the built-in handlers.
+                Codecs_AddHashArcHandler(codecs);
                 s_codecs = codecs;
             }
             else

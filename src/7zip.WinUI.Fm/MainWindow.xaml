@@ -136,25 +136,7 @@
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ContextFlyout>
-                <MenuFlyout Opening="OnContextMenuOpening">
-                    <MenuFlyoutItem x:Name="MenuOpen" Text="Open" Click="OnMenuOpenClick" />
-                    <MenuFlyoutSeparator />
-                    <MenuFlyoutItem x:Name="MenuExtractToFolder" Text="Extract to folder..." Click="OnExtractToFolderClick" />
-                    <MenuFlyoutItem x:Name="MenuExtractHere" Text="Extract here" Click="OnExtractHereClick" />
-                    <MenuFlyoutItem x:Name="MenuExtractToName" Text="Extract to subfolder" Click="OnExtractToNameClick" />
-                    <MenuFlyoutItem x:Name="MenuTest" Text="Test archive" Click="OnTestMenuClick" />
-                    <MenuFlyoutSeparator />
-                    <MenuFlyoutItem x:Name="MenuAddToArchive" Text="Add to archive..." Click="OnMenuAddToArchiveClick" />
-                    <MenuFlyoutItem x:Name="MenuRename" Text="Rename..." Click="OnMenuRenameClick" />
-                    <MenuFlyoutItem x:Name="MenuDelete" Text="Delete" Click="OnMenuDeleteClick" />
-                    <MenuFlyoutSeparator />
-                    <MenuFlyoutItem x:Name="MenuCopy" Text="Copy" Click="OnCopyClick" />
-                    <MenuFlyoutItem x:Name="MenuCut" Text="Cut" Click="OnCutClick" />
-                    <MenuFlyoutItem x:Name="MenuPaste" Text="Paste" Click="OnPasteClick" />
-                    <MenuFlyoutSeparator />
-                    <MenuFlyoutItem x:Name="MenuCopyPath" Text="Copy path" Click="OnCopyPathClick" />
-                    <MenuFlyoutItem x:Name="MenuProperties" Text="Properties" Click="OnPropertiesClick" />
-                </MenuFlyout>
+                <MenuFlyout x:Name="FileMenuFlyout" Opening="OnContextMenuOpening" />
             </ListView.ContextFlyout>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:FileItem">

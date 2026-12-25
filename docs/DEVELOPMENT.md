@@ -278,18 +278,19 @@ python build\gen_sevenzip_sources.py
 ### 8.1 结构
 
 - **CommandTable.h/.cpp（纯 C++，无 COM/WinRT 依赖，直接被测试工程编译）**
-  - `CommandId`：Root、OpenArchive、ExtractHere、ExtractToFolder、TestArchive、Separator1、Compress7z、CompressZip、Separator2、HashGroup、HashCRC32/64/SHA1/SHA256/BLAKE2sp/All。
-  - `SelectionInfo` 根据 `MenuItemInfo`（路径、是否目录、是否文件系统、是否驱动器）计算 `AllEligible/AllArchives/SingleArchive/ParentDirectory/BaseName`。
+  - `CommandId`：Root、OpenArchive、OpenAsGroup + OpenAsAll/Hash/HashExtract/7z/Zip/Cab/Rar、ExtractFiles、ExtractHere、ExtractToFolder、TestArchive、Separator1、AddToArchive、Compress7z、CompressZip、Separator2、HashGroup、HashCRC32/64/XXH64/MD5/SHA1/SHA256/SHA384/SHA512/SHA3_256/BLAKE2sp/All、Separator3、HashGenerateSHA256、HashTestArchive。
+  - `SelectionInfo` 根据 `MenuItemInfo`（路径、是否目录、是否文件系统、是否驱动器）计算 `AllEligible/AllFiles/AllArchives/SingleArchive/SingleOpenable/ParentDirectory/BaseName/HashBaseName`。
   - `GetTitle/GetToolTip`（中英文由 `Language` 决定）、`GetState`（Enabled/Hidden）、`HasSubCommands`、`IsSeparator`、`GetSubCommands`。
-  - `BuildInvocations(id, selection)` 返回 `{executable, arguments}` 列表（批量解压/测试对每个归档各生成一个 7zG 调用），并用 `QuoteArgument` 按 `CommandLineToArgvW` 规则转义。
-  - 辅助：`IsArchivePath`（归档扩展名表）、`GetExtractFolderName`（处理 `.tar.gz`、`.tar.001`、`.7z.002`）、`GetArchiveTargetPath`、`QuoteArgument`。
+  - `BuildInvocations(id, selection, itemListFile = {})` 返回 `{executable, arguments}` 列表（批量解压/测试对每个归档各生成一个 7zG 调用；`itemListFile` 非空时 `a`/`h`/哈希生成改用 `-i@<list>` 传参），并用 `QuoteArgument` 按 `CommandLineToArgvW` 规则转义。
+  - 辅助：`IsArchivePath`（原版排除表启发式：不在 `kExtractExcludeExtensions` 即归档候选）、`GetExtractFolderName`（原版 `GetSubFolderNameForExtract`：`.tar.gz`→保留 `.tar`、`.zip.001`→去两段、`.rar` part 分卷、无扩展名补 `~`）、`GetArchiveTargetPath`/`GetHashTargetPath`（原版 `CreateArchiveName` 冲突命名 `name_2`）、`QuoteArgument`。
 - **ExplorerCommand.cpp（COM 层）**
   - `ExplorerCommand` 实现 `IExplorerCommand`；`ExplorerCommandEnumerator` 实现 `IEnumExplorerCommand`（`Next/Skip/Reset/Clone`）。
   - 根对象由 `DllGetClassObject(CLSID_SevenZipShellExt)` 工厂创建；子命令由 `EnumSubCommands` 内部创建同类型对象并携带 `CommandId`。
-  - `GetCanonicalName`：根为 `{8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01}`，子命令派生为相同 GUID 且 `Data4[6]=0x5E`、`Data4[7]=CommandId`。
+  - `GetCanonicalName`：根为 `{8A2C9F5B-1E6D-4B3F-9C2D-7A4B6C8D9E01}`，子命令派生为相同 GUID 且 `Data4[6]=0x5E`、`Data4[7]=CommandId`（因此 `CommandId` 必须保持 < 256）。
   - `LoadSelection(IShellItemArray*)` 将 Shell 项转换为 `MenuItemInfo`（`SIGDN_FILESYSPATH` + `GetAttributes(SFGAO_FOLDER|SFGAO_FILESYSTEM)`，并按路径识别驱动器根）。
-  - 图标：`FM\..\Assets\7zip.ico`（或 `FM\Assets\7zip.ico`），文件不存在时 `GetIcon` 返回 `S_FALSE`。
-  - 启动：`ResolveExecutable` 在 DLL 所在目录解析 `7zFM.exe` 与 `..\Gui\7zG.exe`，通过 `ShellExecuteExW`（`SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC`）启动；未找到时回退到清单声明的执行别名。所有 COM 方法带 `try/catch` 返回 `E_FAIL`。
+  - 图标：`FM\..\Assets\7zip.ico`（或 `FM\Assets\7zip.ico`），找不到图标时 `GetIcon` 返回 `S_OK` + 分配的空字符串（不能返回 `S_FALSE`/空指针）。
+  - 启动：`ResolveExecutable` 在 DLL 所在目录解析 `7zFM.exe` 与 `..\Gui\7zG.exe`，通过 `ShellExecuteExW`（`SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS`）启动；未找到时回退到清单声明的执行别名。所有 COM 方法带 `try/catch` 返回 `E_FAIL`。
+  - 列表文件：`Invoke` 发现 item 路径总长 > 8000 时写临时 UTF-16LE 列表文件（BOM 开头），以 `-i@<file>` 重建命令；工作线程等待子进程结束（最多 60 秒）后删除列表文件。
 - **清单与注册**：`Package.appxmanifest` 中 `com:SurrogateServer` 注册 `FM\7zipShellExt.dll`（STA），`desktop4:windows.fileExplorerContextMenus` 下 `desktop5:ItemType` 声明 `*`、`Directory` 及常见归档扩展名。不写经典注册表项。
 
 ### 8.2 新增菜单命令的步骤
@@ -319,12 +320,12 @@ python build\gen_sevenzip_sources.py
 # Release 同理将 Debug 换成 Release
 ```
 
-测试通过输出 `OK: ...`，失败输出 `FAIL: ...` 并以非零退出码结束（最终一行 `All Core tests passed.` / `All ShellExt tests passed.`）。当前断言数约 Core 195 项、ShellExt 128 项。
+测试通过输出 `OK: ...`，失败输出 `FAIL: ...` 并以非零退出码结束（最终一行 `All Core tests passed.` / `All ShellExt tests passed.`）。当前断言数约 Core 240 项、ShellExt 190 项（以实际运行输出为准）。
 
 ### 9.2 覆盖范围
 
-- **Core.Tests**（`tests/7zip.Core.Tests/test.cpp`）：版本/CRC32；命令行解析（全部开关与错误）；驱动器/目录枚举；ZIP 夹具（自建存储/Deflate 压缩包）列表与解压、CRC 错误、取消、覆盖模式（Skip/Ask/YesToAll/Cancel）、条目/文件夹过滤、平铺模式、测试模式；创建 7z/zip、添加、更新、重命名文件/文件夹、删除/通配符删除、移动、zip AES、7z 头加密、分卷、校验错误；哈希（已知向量 CRC32/CRC64/MD5/SHA1/SHA256、XXH64/BLAKE2sp 存在性、目录递归、汇总语义、错误/取消/空输入）；Benchmark（Deflate:x1 条目/日志/取消）；UI 服务（格式化、路径、压缩设置映射、大小/高级参数解析、Settings JSON 往返/损坏容错/规范化/最近文件/文件读写、Localization）。
-- **ShellExt.Tests**：命令表纯逻辑（路径/归档识别、选择规则、中英文标题、全部 Inovcation 参数、转义、隐藏命令）；真实 DLL 的 COM 行为（类工厂、未知 CLSID、枚举、分隔符、级联哈希菜单、状态/标题、规范 GUID、`Skip/Reset/Clone`、`Invoke` 防护）。
+- **Core.Tests**（`tests/7zip.Core.Tests/test.cpp`）：版本/CRC32；命令行解析（全部开关与错误，含 `-ad`/`-spe`/`-saa`/`-sae`/`-i@` 列表文件/`-thash`）；驱动器/目录枚举；ZIP 夹具（自建存储/Deflate 压缩包）列表与解压、CRC 错误、取消、覆盖模式（Skip/Ask/YesToAll/Cancel）、条目/文件夹过滤、平铺模式、测试模式；创建 7z/zip、添加、更新、重命名文件/文件夹、删除/通配符删除、移动、zip AES、7z 头加密、分卷、校验错误；哈希归档（`a -thash` 生成 `.sha256`、`t -thash` 校验/篡改失败、`ListArchive(..., "hash")`）；`-o<dir>\*` 归档名替换与 `-spe` 消除重复根目录；哈希（已知向量 CRC32/CRC64/MD5/SHA1/SHA256、XXH64/BLAKE2sp 存在性、目录递归、汇总语义、错误/取消/空输入）；Benchmark（Deflate:x1 条目/日志/取消）；UI 服务（格式化、路径、压缩设置映射、大小/高级参数解析、Settings JSON 往返/损坏容错/规范化/最近文件/文件读写、Localization）。
+- **ShellExt.Tests**：命令表纯逻辑（排除表归档判定、`CreateArchiveName` 冲突命名与哈希命名、提取子目录名、选择规则、中英文标题、全部 Invocation 参数、`-i@` 列表文件参数、转义、隐藏命令）；真实 DLL 的 COM 行为（类工厂、未知 CLSID、12 个根子命令、OpenAs 子菜单 7 项、哈希子菜单 14 项、分隔符、状态/标题、规范 GUID、`Skip/Reset/Clone`、`Invoke` 防护）。
 
 ### 9.3 新增测试
 
@@ -394,7 +395,8 @@ python build\gen_sevenzip_sources.py
 ## 13. 已知限制（截至 Phase 6）
 
 - 文件列表列宽为固定布局，未实现拖拽调宽与持久化；已持久化窗口尺寸、排序列/方向、主题/语言与压缩/哈希默认值。
-- `7zG` 尚未支持 `l`/`i`/MAPI 邮件命令；`-b*`/部分 `-s*` 开关按兼容需要忽略。
+- `7zG` 尚未支持 `l`/`i`/MAPI 邮件命令（原版右键菜单的 `Compress and email...` 等邮件项因此不提供）；`-b*`/部分 `-s*` 开关按兼容需要忽略。
+- 7zFM 应用内右键菜单未实现 `Comment...`（归档注释）、`Diff`、`Alternate streams`；归档内条目不提供 `CRC SHA`/`System` 子菜单/`Open Outside`/`View`/`Edit`；Explorer 菜单未实现原版选项页的逐项开关（默认全开、级联）与 `Drive` 项类型。
 - 归档条目的“剪切”与“归档 → 归档”粘贴未实现（仅本地文件可剪切/粘贴入归档，归档条目可复制并粘贴到本地解压）。
 - 设置页语言切换已覆盖 FM/Gui 主要静态界面与提示，部分动态状态/错误消息仍为英文。
 - Toast、跳转列表为尽力实现（依赖包身份；失败静默）；Shell 右键菜单/文件关联/Toast/跳转列表需安装 MSIX 后在 Windows 11 22H2+ 实机验证；arm64 测试可执行文件需在 arm64 主机运行（x64 CI 仅构建不运行）。

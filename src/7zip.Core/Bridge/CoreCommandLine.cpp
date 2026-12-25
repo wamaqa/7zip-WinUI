@@ -113,6 +113,107 @@ namespace SevenZip::Core
                 return false;
             }
         }
+
+        // Reads a 7-Zip list file (-i@<file> / -i!<file>): UTF-16LE (with BOM) or UTF-8
+        // text, one item per line. The ShellExt writes list files as UTF-16LE with BOM.
+        bool ReadListFile(const std::wstring& path, std::vector<std::wstring>& out, std::wstring& error)
+        {
+            HANDLE file = ::CreateFileW(path.c_str(), GENERIC_READ,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file == INVALID_HANDLE_VALUE)
+            {
+                error = L"Cannot open list file: " + path;
+                return false;
+            }
+
+            std::string bytes;
+            char buffer[16384];
+            for (;;)
+            {
+                DWORD read = 0;
+                if (!::ReadFile(file, buffer, sizeof(buffer), &read, nullptr))
+                {
+                    ::CloseHandle(file);
+                    error = L"Cannot read list file: " + path;
+                    return false;
+                }
+                if (read == 0)
+                {
+                    break;
+                }
+                bytes.append(buffer, read);
+                if (bytes.size() > (64u << 20))
+                {
+                    ::CloseHandle(file);
+                    error = L"List file is too large: " + path;
+                    return false;
+                }
+            }
+            ::CloseHandle(file);
+
+            std::wstring text;
+            const auto* raw = reinterpret_cast<const unsigned char*>(bytes.data());
+            const size_t size = bytes.size();
+            if (size >= 2 && raw[0] == 0xFF && raw[1] == 0xFE)
+            {
+                text.reserve((size - 2) / 2);
+                for (size_t i = 2; i + 1 < size; i += 2)
+                {
+                    text.push_back(static_cast<wchar_t>(raw[i] | (raw[i + 1] << 8)));
+                }
+            }
+            else
+            {
+                size_t offset = 0;
+                if (size >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF)
+                {
+                    offset = 3;
+                }
+                const int length = static_cast<int>(size - offset);
+                if (length > 0)
+                {
+                    int wideLength = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                        bytes.data() + offset, length, nullptr, 0);
+                    UINT codePage = CP_UTF8;
+                    if (wideLength <= 0)
+                    {
+                        codePage = CP_ACP;
+                        wideLength = ::MultiByteToWideChar(CP_ACP, 0, bytes.data() + offset, length, nullptr, 0);
+                    }
+                    if (wideLength > 0)
+                    {
+                        text.resize(static_cast<size_t>(wideLength));
+                        ::MultiByteToWideChar(codePage, 0, bytes.data() + offset, length, text.data(), wideLength);
+                    }
+                }
+            }
+
+            size_t start = 0;
+            while (start <= text.size())
+            {
+                size_t end = text.find(L'\n', start);
+                if (end == std::wstring::npos)
+                {
+                    end = text.size();
+                }
+                std::wstring line = text.substr(start, end - start);
+                if (!line.empty() && line.back() == L'\r')
+                {
+                    line.pop_back();
+                }
+                if (!line.empty())
+                {
+                    out.push_back(std::move(line));
+                }
+                if (end == text.size())
+                {
+                    break;
+                }
+                start = end + 1;
+            }
+            return true;
+        }
     }
 
     std::vector<std::wstring> SplitCommandLine(const std::wstring& commandLine)
@@ -139,6 +240,8 @@ namespace SevenZip::Core
         bool endOfSwitches = false;
         std::vector<std::wstring> positional;
         std::vector<std::wstring> includeWildcards;
+        std::vector<std::wstring> listFileItems;
+        std::vector<std::wstring> listFilePaths;
 
         for (size_t i = 0; i < args.size(); ++i)
         {
@@ -207,9 +310,14 @@ namespace SevenZip::Core
                             return parsed;
                         }
                     }
+                    else if (ToLower(rest) == L"d")
+                    {
+                        // -ad: show the add/extract dialog before running.
+                        parsed.showDialog = true;
+                    }
                     else
                     {
-                        // -ad / -ai switches (not supported in Phase 1) are ignored.
+                        // -ai / -an / -ax switches are accepted for 7zG compatibility and ignored.
                     }
                     break;
 
@@ -233,14 +341,22 @@ namespace SevenZip::Core
                 case L'i':
                     if (!rest.empty())
                     {
-                        // -i<wildcard> include; -i! / -i@ forms are not supported yet.
-                        if (rest[0] == L'!' || rest[0] == L'@')
+                        if (rest[0] == L'@' || rest[0] == L'!')
                         {
-                            parsed.ok = false;
-                            parsed.error = L"Unsupported switch: " + arg;
-                            return parsed;
+                            // -i@<listfile> / -i!<listfile>: items are read from a list file.
+                            const std::wstring listPath = rest.substr(1);
+                            if (listPath.empty())
+                            {
+                                parsed.ok = false;
+                                parsed.error = L"Missing list file name after -i@";
+                                return parsed;
+                            }
+                            listFilePaths.push_back(listPath);
                         }
-                        includeWildcards.push_back(rest);
+                        else
+                        {
+                            includeWildcards.push_back(rest);
+                        }
                     }
                     break;
                 case L'x':
@@ -257,6 +373,20 @@ namespace SevenZip::Core
                     if (lowerRest == L"del")
                     {
                         parsed.deleteAfterCompressing = true;
+                    }
+                    else if (lowerRest == L"pe")
+                    {
+                        parsed.eliminateDuplicateFolder = true;
+                    }
+                    else if (lowerRest == L"aa")
+                    {
+                        parsed.addExtension = true;
+                        parsed.noExtension = false;
+                    }
+                    else if (lowerRest == L"ae")
+                    {
+                        parsed.noExtension = true;
+                        parsed.addExtension = false;
                     }
                     else if (lowerRest.rfind(L"crc", 0) == 0)
                     {
@@ -396,6 +526,20 @@ namespace SevenZip::Core
             for (const std::wstring& wildcard : includeWildcards)
             {
                 parsed.items.push_back(wildcard);
+            }
+            for (const std::wstring& listPath : listFilePaths)
+            {
+                std::wstring error;
+                if (!ReadListFile(listPath, listFileItems, error))
+                {
+                    parsed.ok = false;
+                    parsed.error = error;
+                    return parsed;
+                }
+            }
+            for (std::wstring& item : listFileItems)
+            {
+                parsed.items.push_back(std::move(item));
             }
         }
 

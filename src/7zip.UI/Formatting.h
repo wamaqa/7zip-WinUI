@@ -26,6 +26,9 @@ namespace SevenZip::UI
     // "45%" / empty when total is 0.
     std::wstring FormatPercent(std::uint64_t completed, std::uint64_t total);
 
+    // Formats a duration in seconds as "HH:MM:SS" (hours are not clamped, e.g. "100:00:00").
+    std::wstring FormatDuration(std::uint64_t totalSeconds);
+
     // Formats a DOS/Windows exit code for display.
     std::wstring FormatExitCode(int exitCode);
 }

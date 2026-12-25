@@ -9,6 +9,12 @@
 #include <coroutine>
 #include <cwchar>
 
+#include <shlobj.h>
+#include <shlguid.h>
+#include <shobjidl_core.h>
+#include <shlwapi.h>
+#include <shellapi.h>
+
 #include "AppInfo.h"
 #include "CompressSettings.h"
 #include "CoreApi.h"
@@ -297,6 +303,319 @@ namespace
         return false;
     }
 
+    // 7-Zip's kExtractExcludeExtensions heuristic: a file is an archive candidate unless
+    // its extension is a known document/media/source type. Mirrors CommandTable.cpp.
+    bool IsArchiveCandidatePath(const std::wstring& path)
+    {
+        static const wchar_t* const kExcluded[] = {
+            L"3gp", L"aac", L"ans", L"ape", L"asc", L"asm", L"asp", L"aspx", L"avi", L"awk",
+            L"bas", L"bat", L"bmp",
+            L"c", L"cs", L"cls", L"clw", L"cmd", L"cpp", L"csproj", L"css", L"ctl", L"cxx",
+            L"def", L"dep", L"dlg", L"dsp", L"dsw",
+            L"eps",
+            L"f", L"f77", L"f90", L"f95", L"fla", L"flac", L"frm",
+            L"gif",
+            L"h", L"hpp", L"hta", L"htm", L"html", L"hxx",
+            L"ico", L"idl", L"inc", L"ini", L"inl",
+            L"java", L"jpeg", L"jpg", L"js",
+            L"la", L"lnk", L"log",
+            L"mak", L"manifest", L"wmv", L"mov", L"mp3", L"mp4", L"mpe", L"mpeg", L"mpg", L"m4a",
+            L"ofr", L"ogg",
+            L"pac", L"pas", L"pdf", L"php", L"php3", L"php4", L"php5", L"phptml", L"pl", L"pm", L"png", L"ps", L"py", L"pyo",
+            L"ra", L"rb", L"rc", L"reg", L"rka", L"rm", L"rtf",
+            L"sed", L"sh", L"shn", L"shtml", L"sln", L"sql", L"srt", L"swa",
+            L"tcl", L"tex", L"tiff", L"tta", L"txt",
+            L"vb", L"vcproj", L"vbs",
+            L"mkv", L"wav", L"webm", L"wma", L"wv",
+            L"xml", L"xsd", L"xsl", L"xslt",
+        };
+        const std::wstring leaf = UI::GetLeafName(path);
+        const size_t dot = leaf.find_last_of(L'.');
+        if (dot == std::wstring::npos || dot == 0)
+        {
+            return true;
+        }
+        const std::wstring ext = UI::GetExtensionLower(leaf);
+        if (ext.size() <= 1 || ext.size() > 33)
+        {
+            return true;
+        }
+        const std::wstring bare = ext.substr(1);
+        for (const wchar_t* excluded : kExcluded)
+        {
+            if (bare == excluded)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    std::wstring SanitizeName(std::wstring name)
+    {
+        for (wchar_t& c : name)
+        {
+            if (c < 0x20 || c == L'<' || c == L'>' || c == L':' || c == L'"' || c == L'/' || c == L'\\' || c == L'|' || c == L'?' || c == L'*')
+            {
+                c = L'_';
+            }
+        }
+        while (!name.empty() && (name.back() == L' ' || name.back() == L'.'))
+        {
+            name.pop_back();
+        }
+        while (!name.empty() && name.front() == L' ')
+        {
+            name.erase(name.begin());
+        }
+        return name.empty() ? std::wstring(L"_") : name;
+    }
+
+    // 7-Zip's GetSubFolderNameForExtract (used by "Extract to \"<name>\\\"").
+    std::wstring ComputeExtractFolderName(const std::wstring& archivePath)
+    {
+        const std::wstring leaf = UI::GetLeafName(archivePath);
+        const size_t dotPos = leaf.find_last_of(L'.');
+        if (dotPos == std::wstring::npos || dotPos == 0)
+        {
+            return SanitizeName(leaf) + L"~";
+        }
+        const std::wstring ext = UI::GetExtensionLower(leaf);
+        std::wstring res = leaf.substr(0, dotPos);
+        const size_t dotPos2 = res.find_last_of(L'.');
+        if (dotPos2 != std::wstring::npos && dotPos2 > 0)
+        {
+            const std::wstring ext2 = UI::GetExtensionLower(res);
+            const std::wstring ext2Bare = ext2.size() > 1 ? ext2.substr(1) : std::wstring();
+            const bool arcExt = (ext2Bare == L"7z" || ext2Bare == L"bz2" || ext2Bare == L"gz" || ext2Bare == L"rar" || ext2Bare == L"zip");
+            if ((ext == L".001" && arcExt)
+                || (ext == L".rar" && (ext2Bare == L"part001" || ext2Bare == L"part01" || ext2Bare == L"part1")))
+            {
+                res.erase(dotPos2);
+            }
+        }
+        if (res.empty())
+        {
+            res = leaf;
+        }
+        return SanitizeName(res);
+    }
+
+    // 7-Zip's CreateArchiveName with "name_2" collision suffix.
+    std::wstring ComputeArchiveBaseName(const std::vector<std::wstring>& paths, bool isHash)
+    {
+        if (paths.empty())
+        {
+            return L"Archive";
+        }
+        std::wstring name;
+        if (paths.size() == 1)
+        {
+            name = UI::GetLeafName(paths[0]);
+            const bool isDir = ::GetFileAttributesW(paths[0].c_str()) != INVALID_FILE_ATTRIBUTES
+                && (::GetFileAttributesW(paths[0].c_str()) & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            if (!isDir && !isHash)
+            {
+                const size_t firstDot = name.find(L'.');
+                if (firstDot != std::wstring::npos && firstDot > 0 && name.find(L'.', firstDot + 1) == std::wstring::npos)
+                {
+                    name.erase(firstDot);
+                }
+            }
+        }
+        else
+        {
+            std::wstring dir = UI::TrimTrailingSeparators(UI::GetParentPath(paths[0]));
+            if (UI::IsRootPath(dir))
+            {
+                if (dir.size() >= 2 && dir[1] == L':')
+                {
+                    name.assign(1, dir[0]);
+                }
+            }
+            else
+            {
+                const std::wstring leaf = UI::GetLeafName(dir);
+                if (!leaf.empty())
+                {
+                    name = leaf;
+                }
+            }
+        }
+        if (name.empty())
+        {
+            name = L"Archive";
+        }
+        name = SanitizeName(name);
+
+        static const wchar_t* const kArcExts[] = { L"7z", L"zip", L"tar", L"wim" };
+        static const wchar_t* const kHashExts[] = { L"sha256" };
+        const wchar_t* const* exts = isHash ? kHashExts : kArcExts;
+        const size_t extCount = isHash ? 1 : 4;
+
+        bool simpleAllowed = true;
+        std::vector<unsigned> ids;
+        for (const auto& path : paths)
+        {
+            const std::wstring leaf = UI::GetLeafName(path);
+            if (leaf.size() <= name.size() || !StartsWithNoCase(leaf, name))
+            {
+                continue;
+            }
+            const std::wstring remainder = leaf.substr(name.size());
+            for (size_t e = 0; e < extCount; ++e)
+            {
+                const std::wstring ext = exts[e];
+                if (remainder.size() <= ext.size() || !EndsWithNoCase(remainder, ext))
+                {
+                    continue;
+                }
+                std::wstring stem = remainder.substr(0, remainder.size() - ext.size());
+                if (stem.empty() || stem.back() != L'.')
+                {
+                    continue;
+                }
+                stem.pop_back();
+                if (stem.empty())
+                {
+                    simpleAllowed = false;
+                    break;
+                }
+                if (stem.size() < 2 || stem[0] != L'_')
+                {
+                    continue;
+                }
+                const std::wstring digits = stem.substr(1);
+                bool allDigits = true;
+                for (wchar_t c : digits)
+                {
+                    if (c < L'0' || c > L'9')
+                    {
+                        allDigits = false;
+                        break;
+                    }
+                }
+                if (!allDigits)
+                {
+                    continue;
+                }
+                ids.push_back(static_cast<unsigned>(std::wcstoul(digits.c_str(), nullptr, 10)));
+                break;
+            }
+        }
+        if (!simpleAllowed)
+        {
+            std::sort(ids.begin(), ids.end());
+            unsigned value = 2;
+            for (unsigned id : ids)
+            {
+                if (id > value)
+                {
+                    break;
+                }
+                if (id == value)
+                {
+                    ++value;
+                }
+            }
+            name += L"_" + std::to_wstring(value);
+        }
+        return name;
+    }
+
+    std::wstring ComputeArchiveTargetPath(const std::vector<std::wstring>& paths, const std::wstring& extension)
+    {
+        const std::wstring parent = paths.empty() ? std::wstring() : UI::GetParentPath(paths[0]);
+        const std::wstring name = ComputeArchiveBaseName(paths, false) + extension;
+        return parent.empty() ? name : UI::JoinPath(parent, name);
+    }
+
+    std::wstring ComputeHashTargetPath(const std::vector<std::wstring>& paths)
+    {
+        const std::wstring parent = paths.empty() ? std::wstring() : UI::GetParentPath(paths[0]);
+        const std::wstring name = ComputeArchiveBaseName(paths, true) + L".sha256";
+        return parent.empty() ? name : UI::JoinPath(parent, name);
+    }
+
+    using MenuItemList = winrt::Windows::Foundation::Collections::IVector<MenuFlyoutItemBase>;
+
+    MenuFlyoutItem MakeMenuItem(const std::wstring& text, bool enabled, std::function<void()> action)
+    {
+        MenuFlyoutItem item;
+        item.Text(H(text));
+        item.IsEnabled(enabled);
+        if (action)
+        {
+            item.Click([action = std::move(action)](winrt::Windows::Foundation::IInspectable const&, RoutedEventArgs const&)
+            {
+                action();
+            });
+        }
+        return item;
+    }
+
+    void AppendMenuItem(MenuItemList const& items, const std::wstring& text, bool enabled, std::function<void()> action, bool& lastWasSeparator)
+    {
+        if (action)
+        {
+            items.Append(MakeMenuItem(text, enabled, std::move(action)));
+        }
+        else
+        {
+            MenuFlyoutItem item;
+            item.Text(H(text));
+            item.IsEnabled(enabled);
+            items.Append(item);
+        }
+        lastWasSeparator = false;
+    }
+
+    void AppendMenuSeparator(MenuItemList const& items, bool& lastWasSeparator)
+    {
+        if (items.Size() == 0 || lastWasSeparator)
+        {
+            return;
+        }
+        items.Append(MenuFlyoutSeparator());
+        lastWasSeparator = true;
+    }
+
+    bool IsAllDigitsName(const std::wstring& text)
+    {
+        if (text.empty())
+        {
+            return false;
+        }
+        for (wchar_t c : text)
+        {
+            if (c < L'0' || c > L'9')
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    std::wstring StripAmpersands(std::wstring text)
+    {
+        std::wstring result;
+        result.reserve(text.size());
+        for (size_t i = 0; i < text.size(); ++i)
+        {
+            if (text[i] == L'&')
+            {
+                if (i + 1 < text.size() && text[i + 1] == L'&')
+                {
+                    result.push_back(L'&');
+                    ++i;
+                }
+                continue;
+            }
+            result.push_back(text[i]);
+        }
+        return result;
+    }
+
     std::wstring DefaultInitialDirectory()
     {
         wchar_t buffer[32768]{};
@@ -401,12 +720,27 @@ namespace winrt::SevenZip::Fm::implementation
     void MainWindow::NavigateInitial()
     {
         std::wstring openPath;
+        std::wstring archiveType;
         const auto args = Core::SplitCommandLine(::GetCommandLineW());
         for (size_t i = 1; i + 1 < args.size(); ++i)
         {
             if (args[i] == L"--open")
             {
                 openPath = args[i + 1];
+                break;
+            }
+        }
+        // "-t<type>" (as passed by the shell extension's "Open archive as ...").
+        for (size_t i = 1; i < args.size(); ++i)
+        {
+            if (args[i].size() > 2 && args[i][0] == L'-' && (args[i][1] == L't' || args[i][1] == L'T'))
+            {
+                archiveType = args[i].substr(2);
+                break;
+            }
+            if (args[i] == L"-t" && i + 1 < args.size())
+            {
+                archiveType = args[i + 1];
                 break;
             }
         }
@@ -439,7 +773,7 @@ namespace winrt::SevenZip::Fm::implementation
 
         const std::wstring parent = UI::GetParentPath(full);
         NavigateLocal((!parent.empty() && Core::IsDirectory(parent)) ? parent : defaultDir, false);
-        OpenArchiveAsync(full, L"", false, false);
+        OpenArchiveAsync(full, L"", false, false, archiveType);
     }
 
     // ------------------------------------------------------------------
@@ -471,6 +805,7 @@ namespace winrt::SevenZip::Fm::implementation
         m_location.innerPath.clear();
         m_inArchive = false;
         m_archivePath.clear();
+        m_archiveType.clear();
         m_archiveListing = {};
         m_archivePassword.clear();
 
@@ -600,7 +935,7 @@ namespace winrt::SevenZip::Fm::implementation
         LoadArchiveInner(std::move(innerPath));
     }
 
-    fire_and_forget MainWindow::OpenArchiveAsync(std::wstring archivePath, std::wstring innerPath, bool addHistory, bool launchOnFailure)
+    fire_and_forget MainWindow::OpenArchiveAsync(std::wstring archivePath, std::wstring innerPath, bool addHistory, bool launchOnFailure, std::wstring archiveType)
     {
         auto lifetime = get_strong();
         if (m_openingArchive)
@@ -628,7 +963,7 @@ namespace winrt::SevenZip::Fm::implementation
             }
             return false;
         };
-        Core::ArchiveListing listing = Core::ListArchive(archivePath, passwordCallback);
+        Core::ArchiveListing listing = Core::ListArchive(archivePath, passwordCallback, archiveType);
 
         co_await ResumeOnQueue<decltype(dispatcher)>{ dispatcher };
         if (!alive->load())
@@ -660,6 +995,7 @@ namespace winrt::SevenZip::Fm::implementation
         }
 
         m_archivePath = archivePath;
+        m_archiveType = archiveType;
         m_archiveListing = std::move(listing);
         m_archivePassword = *lastPassword;
         AddRecentFileAndSave(archivePath);
@@ -754,8 +1090,9 @@ namespace winrt::SevenZip::Fm::implementation
         {
             const std::wstring archivePath = m_archivePath;
             const std::wstring inner = m_location.innerPath;
+            const std::wstring archiveType = m_archiveType;
             m_archiveListing = {};
-            OpenArchiveAsync(archivePath, inner, false, false);
+            OpenArchiveAsync(archivePath, inner, false, false, archiveType);
         }
         else
         {
@@ -1217,37 +1554,7 @@ namespace winrt::SevenZip::Fm::implementation
 
     void MainWindow::OnContextMenuOpening(IInspectable const&, IInspectable const&)
     {
-        const bool busy = m_extractActive || m_updateActive;
-        const bool canExtract = m_inArchive && !busy;
-        const auto selected = SelectedItems();
-        MenuExtractToFolder().IsEnabled(canExtract);
-        MenuExtractHere().IsEnabled(canExtract);
-        MenuExtractToName().IsEnabled(canExtract);
-        MenuTest().IsEnabled(canExtract);
-        MenuAddToArchive().IsEnabled(!m_inArchive && !busy);
-        MenuRename().IsEnabled(selected.size() == 1 && !busy);
-        MenuDelete().IsEnabled(!selected.empty() && !busy);
-        MenuCopy().IsEnabled(!selected.empty() && !busy);
-        // Cut from an archive is not supported; allow Copy only there.
-        MenuCut().IsEnabled(!selected.empty() && !busy && !m_inArchive);
-        bool canPaste = !busy && !m_clipboard.entries.empty();
-        if (canPaste && m_inArchive)
-        {
-            for (const auto& entry : m_clipboard.entries)
-            {
-                if (!entry.archivePath.empty())
-                {
-                    canPaste = false;
-                    break;
-                }
-            }
-        }
-        MenuPaste().IsEnabled(canPaste);
-        if (m_inArchive)
-        {
-            const std::wstring name = UI::StripExtension(UI::GetLeafName(m_archivePath));
-            MenuExtractToName().Text(H(LocalizedExtractToTitle(name)));
-        }
+        BuildContextMenu(FileMenuFlyout());
     }
 
     void MainWindow::OnExtractToFolderClick(IInspectable const&, RoutedEventArgs const&)
@@ -3140,20 +3447,6 @@ namespace winrt::SevenZip::Fm::implementation
         setName(FilterBox(), T(UI::UiString::PlaceholderFilter));
         setName(FileList(), m_uiLanguage == UI::UiLanguage::Chinese ? L"文件列表" : L"File list");
 
-        MenuOpen().Text(H(T(UI::UiString::MenuOpen)));
-        MenuExtractToFolder().Text(H(T(UI::UiString::MenuExtractToFolder)));
-        MenuExtractHere().Text(H(T(UI::UiString::MenuExtractHere)));
-        MenuExtractToName().Text(H(T(UI::UiString::MenuExtractToSubfolder)));
-        MenuTest().Text(H(T(UI::UiString::MenuTestArchive)));
-        MenuAddToArchive().Text(H(T(UI::UiString::MenuAddToArchive)));
-        MenuRename().Text(H(T(UI::UiString::MenuRename)));
-        MenuDelete().Text(H(T(UI::UiString::MenuDelete)));
-        MenuCopy().Text(H(T(UI::UiString::MenuCopy)));
-        MenuCut().Text(H(T(UI::UiString::MenuCut)));
-        MenuPaste().Text(H(T(UI::UiString::MenuPaste)));
-        MenuCopyPath().Text(H(T(UI::UiString::MenuCopyPath)));
-        MenuProperties().Text(H(T(UI::UiString::MenuProperties)));
-
         OpenFolderButton().Content(winrt::box_value(H(T(UI::UiString::ButtonOpenFolder))));
         CancelProgressButton().Content(winrt::box_value(H(T(UI::UiString::ButtonCancel))));
         CloseProgressButton().Content(winrt::box_value(H(T(UI::UiString::ButtonClose))));
@@ -3313,15 +3606,61 @@ namespace winrt::SevenZip::Fm::implementation
             if (ForwardButton().IsEnabled()) OnForwardClick(nullptr, nullptr);
         });
         add(RootGrid(), VK::Up, Mod::Menu, [this]() { NavigateUp(); });
-        add(RootGrid(), VK::N, Mod::Control, [this]() { StartCompressDialog({}); });
+        add(RootGrid(), VK::N, Mod::Control, [this]() { CreateFolderOrFile(false); });
+        add(RootGrid(), VK::F7, Mod::None, [this]() { CreateFolderOrFile(true); });
         add(RootGrid(), VK::E, Mod::Control, [this]()
         {
             if (m_inArchive && ExtractButton().IsEnabled()) PickFolderAndExtractAsync();
         });
 
         add(FileList(), VK::Enter, Mod::None, [this]() { OpenItem(SelectedItem()); });
+        add(FileList(), VK::Enter, Mod::Shift, [this]()
+        {
+            if (const auto item = SelectedItem(); item && !m_inArchive)
+            {
+                OpenItemOutside(item, false);
+            }
+        });
+        add(FileList(), VK::PageDown, Mod::Control, [this]()
+        {
+            const auto item = SelectedItem();
+            if (!item)
+            {
+                return;
+            }
+            const std::wstring path = ToStd(item.FullPath());
+            if (m_inArchive)
+            {
+                if (item.IsDirectory())
+                {
+                    NavigateArchiveInner(path, true);
+                }
+            }
+            else if (item.IsDirectory())
+            {
+                NavigateLocal(path, true);
+            }
+            else if (IsArchiveCandidatePath(path))
+            {
+                OpenArchiveAsync(path, L"", true, false);
+            }
+        });
         add(FileList(), VK::Delete, Mod::None, [this]() { DeleteSelected(); });
         add(FileList(), VK::F2, Mod::None, [this]() { BeginRename(); });
+        add(FileList(), VK::F3, Mod::None, [this]()
+        {
+            if (const auto item = SelectedItem(); item && !item.IsDirectory() && !m_inArchive)
+            {
+                OpenItemOutside(item, false);
+            }
+        });
+        add(FileList(), VK::F4, Mod::None, [this]()
+        {
+            if (const auto item = SelectedItem(); item && !item.IsDirectory() && !m_inArchive)
+            {
+                OpenItemOutside(item, true);
+            }
+        });
         add(FileList(), VK::C, Mod::Control, [this]() { CopySelected(false); });
         add(FileList(), VK::X, Mod::Control, [this]() { CopySelected(true); });
         add(FileList(), VK::V, Mod::Control, [this]() { PasteIntoCurrent(); });
@@ -3444,6 +3783,943 @@ namespace winrt::SevenZip::Fm::implementation
     void MainWindow::OnSettingsCancelClick(IInspectable const&, RoutedEventArgs const&)
     {
         SettingsOverlay().Visibility(Visibility::Collapsed);
+    }
+
+    // ------------------------------------------------------------------
+    // In-app context menu (dynamic, modelled on original 7-Zip File Manager)
+    // ------------------------------------------------------------------
+
+    void MainWindow::BuildContextMenu(MenuFlyout const& flyout)
+    {
+        flyout.Items().Clear();
+        const bool busy = m_extractActive || m_updateActive;
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        const auto selected = SelectedItems();
+        std::vector<std::wstring> localPaths;
+        if (!m_inArchive)
+        {
+            for (const auto& item : selected)
+            {
+                localPaths.push_back(ToStd(item.FullPath()));
+            }
+        }
+        const bool hasSelection = !selected.empty();
+        const bool single = selected.size() == 1;
+
+        bool canPaste = !busy && !m_clipboard.entries.empty();
+        if (canPaste && m_inArchive)
+        {
+            for (const auto& entry : m_clipboard.entries)
+            {
+                if (!entry.archivePath.empty())
+                {
+                    canPaste = false;
+                    break;
+                }
+            }
+        }
+
+        auto const& items = flyout.Items();
+        bool lastSep = false;
+        auto add = [&](const std::wstring& text, bool enabled, std::function<void()> action)
+        {
+            AppendMenuItem(items, text, enabled, std::move(action), lastSep);
+        };
+        auto sep = [&]() { AppendMenuSeparator(items, lastSep); };
+
+        if (!m_inArchive && hasSelection && !busy)
+        {
+            MenuFlyoutSubItem sevenZip;
+            sevenZip.Text(L"7-Zip");
+            PopulateSevenZipSubMenu(sevenZip, selected);
+            if (sevenZip.Items().Size() > 0)
+            {
+                items.Append(sevenZip);
+                lastSep = false;
+            }
+        }
+
+        if (m_inArchive)
+        {
+            // Archive view: item actions + archive extraction.
+            if (single)
+            {
+                const auto first = selected[0];
+                add(zh ? L"打开" : L"Open", true, [this]() { OpenItem(SelectedItem()); });
+                add(zh ? L"内部打开" : L"Open Inside", first.IsDirectory(), [this, first]()
+                {
+                    NavigateArchiveInner(ToStd(first.FullPath()), true);
+                });
+                add(zh ? L"重命名" : L"Rename", !busy, [this]() { BeginRename(); });
+            }
+            add(zh ? L"删除" : L"Delete", hasSelection && !busy, [this]() { DeleteSelected(); });
+            add(zh ? L"复制" : L"Copy", hasSelection && !busy, [this]() { CopySelected(false); });
+            add(zh ? L"粘贴" : L"Paste", canPaste, [this]() { PasteIntoCurrent(); });
+            sep();
+            add(zh ? L"解压到文件夹..." : L"Extract to folder...", !busy, [this]() { PickFolderAndExtractAsync(); });
+            add(zh ? L"解压到当前文件夹" : L"Extract Here", !busy, [this]() { OnExtractHereClick(nullptr, nullptr); });
+            {
+                const std::wstring folderName = UI::StripExtension(UI::GetLeafName(m_archivePath));
+                add(LocalizedExtractToTitle(folderName), !busy, [this]() { OnExtractToNameClick(nullptr, nullptr); });
+            }
+            add(zh ? L"测试压缩包" : L"Test archive", !busy, [this]() { OnTestMenuClick(nullptr, nullptr); });
+            sep();
+            add(zh ? L"复制路径" : L"Copy path", hasSelection, [this]() { OnCopyPathClick(nullptr, nullptr); });
+            add(zh ? L"属性" : L"Properties", true, [this]() { OnPropertiesClick(nullptr, nullptr); });
+            return;
+        }
+
+        // Local folder view.
+        if (!hasSelection)
+        {
+            add(zh ? L"新建文件夹" : L"Create Folder", !busy, [this]() { CreateFolderOrFile(true); });
+            add(zh ? L"新建文件" : L"Create File", !busy, [this]() { CreateFolderOrFile(false); });
+            add(zh ? L"粘贴" : L"Paste", canPaste, [this]() { PasteIntoCurrent(); });
+            sep();
+            add(zh ? L"刷新" : L"Refresh", true, [this]() { OnRefreshClick(nullptr, nullptr); });
+            add(zh ? L"属性" : L"Properties", true, [this]() { OnPropertiesClick(nullptr, nullptr); });
+            return;
+        }
+
+        {
+            const auto first = selected[0];
+            const bool firstIsDir = first.IsDirectory();
+            const bool firstArchive = !firstIsDir && IsArchiveCandidatePath(localPaths[0]);
+            add(zh ? L"打开" : L"Open", true, [this]() { OpenItem(SelectedItem()); });
+            add(zh ? L"内部打开" : L"Open Inside", single && (firstIsDir || firstArchive), [this, first]()
+            {
+                const std::wstring path = ToStd(first.FullPath());
+                if (first.IsDirectory()) NavigateLocal(path, true);
+                else OpenArchiveAsync(path, L"", true, false);
+            });
+            add(L"Open Inside *", single && firstArchive, [this, first]() { OpenArchiveAsync(ToStd(first.FullPath()), L"", true, false, L"*"); });
+            add(L"Open Inside #", single && firstArchive, [this, first]() { OpenArchiveAsync(ToStd(first.FullPath()), L"", true, false, L"#"); });
+            add(zh ? L"在外部打开" : L"Open Outside", true, [this, localPaths]()
+            {
+                for (const auto& path : localPaths)
+                {
+                    LaunchShell(path);
+                }
+            });
+            add(zh ? L"查看" : L"View", single && !firstIsDir, [this, first]() { OpenItemOutside(first, false); });
+            add(zh ? L"编辑" : L"Edit", single && !firstIsDir, [this, first]() { OpenItemOutside(first, true); });
+            sep();
+            add(zh ? L"重命名" : L"Rename", single && !busy, [this]() { BeginRename(); });
+            add(zh ? L"复制到..." : L"Copy To...", hasSelection && !busy, [this, localPaths]() { CopyMoveToFolderAsync(localPaths, false); });
+            add(zh ? L"移动到..." : L"Move To...", hasSelection && !busy, [this, localPaths]() { CopyMoveToFolderAsync(localPaths, true); });
+            add(zh ? L"删除" : L"Delete", hasSelection && !busy, [this]() { DeleteSelected(); });
+            sep();
+            add(zh ? L"拆分文件..." : L"Split file...", single && !firstIsDir && !busy, [this]() { SplitSelectedFile(); });
+            bool allFiles = true;
+            for (const auto& item : selected)
+            {
+                if (item.IsDirectory())
+                {
+                    allFiles = false;
+                    break;
+                }
+            }
+            add(zh ? L"合并文件..." : L"Combine files...", selected.size() >= 2 && allFiles && !busy, [this]() { CombineSelectedFiles(); });
+            sep();
+            add(zh ? L"新建文件夹" : L"Create Folder", !busy, [this]() { CreateFolderOrFile(true); });
+            add(zh ? L"新建文件" : L"Create File", !busy, [this]() { CreateFolderOrFile(false); });
+            add(zh ? L"创建链接..." : L"Link...", single && !busy, [this]() { CreateLinkFromSelection(); });
+            sep();
+            add(zh ? L"复制" : L"Copy", !busy, [this]() { CopySelected(false); });
+            add(zh ? L"剪切" : L"Cut", !busy, [this]() { CopySelected(true); });
+            add(zh ? L"粘贴" : L"Paste", canPaste, [this]() { PasteIntoCurrent(); });
+            add(zh ? L"复制路径" : L"Copy path", true, [this]() { OnCopyPathClick(nullptr, nullptr); });
+            add(zh ? L"属性" : L"Properties", true, [this]() { OnPropertiesClick(nullptr, nullptr); });
+            sep();
+            if (auto systemMenu = BuildSystemSubMenu(localPaths))
+            {
+                items.Append(systemMenu);
+                lastSep = false;
+            }
+        }
+    }
+
+    void MainWindow::PopulateSevenZipSubMenu(MenuFlyoutSubItem const& menu, const std::vector<winrt::SevenZip::Fm::FileItem>& selected)
+    {
+        if (m_inArchive || selected.empty())
+        {
+            return;
+        }
+        const bool busy = m_extractActive || m_updateActive;
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        std::vector<std::wstring> paths;
+        for (const auto& item : selected)
+        {
+            paths.push_back(ToStd(item.FullPath()));
+        }
+
+        auto const& items = menu.Items();
+        bool lastSep = false;
+        auto add = [&](const std::wstring& text, bool enabled, std::function<void()> action)
+        {
+            AppendMenuItem(items, text, enabled && !busy, std::move(action), lastSep);
+        };
+        auto sep = [&]() { AppendMenuSeparator(items, lastSep); };
+
+        const bool firstFileArchive = selected.size() == 1 && !selected[0].IsDirectory() && IsArchiveCandidatePath(paths[0]);
+        if (firstFileArchive)
+        {
+            const std::wstring archive = paths[0];
+            const std::wstring folderName = ComputeExtractFolderName(archive);
+            add(zh ? L"打开压缩包" : L"Open archive", true, [this, archive]() { OpenArchiveAsync(archive, L"", true, false); });
+            add(zh ? L"解压文件..." : L"Extract files...", true, [this, archive]() { ExtractLocalArchive(archive, 0); });
+            add(zh ? L"解压到当前文件夹" : L"Extract Here", true, [this, archive]() { ExtractLocalArchive(archive, 1); });
+            add((zh ? L"解压到 \"" : L"Extract to \"") + folderName + L"\\\"", true, [this, archive]() { ExtractLocalArchive(archive, 2); });
+            add(zh ? L"测试压缩包" : L"Test archive", true, [this, archive]() { ExtractLocalArchive(archive, 3); });
+            sep();
+        }
+
+        add(zh ? L"添加到压缩包..." : L"Add to archive...", true, [this, paths]() { StartCompressDialog(paths); });
+        const std::wstring baseName = ComputeArchiveBaseName(paths, false);
+        add((zh ? L"添加到 \"" : L"Add to \"") + baseName + L".7z\"", true, [this, paths]() { QuickCompress(paths, L"7z"); });
+        add((zh ? L"添加到 \"" : L"Add to \"") + baseName + L".zip\"", true, [this, paths]() { QuickCompress(paths, L"zip"); });
+        sep();
+        AppendHashSubMenu(menu, paths, true);
+    }
+
+    MenuFlyoutSubItem MainWindow::AppendHashSubMenu(MenuFlyoutSubItem const& parent, const std::vector<std::wstring>& paths, bool localFiles)
+    {
+        if (!localFiles || paths.empty())
+        {
+            return nullptr;
+        }
+        const bool busy = m_extractActive || m_updateActive;
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        MenuFlyoutSubItem crc;
+        crc.Text(L"CRC SHA");
+        auto const& items = crc.Items();
+        bool lastSep = false;
+        auto add = [&](const std::wstring& text, bool enabled, std::function<void()> action)
+        {
+            AppendMenuItem(items, text, enabled && !busy, std::move(action), lastSep);
+        };
+        add(L"CRC-32", true, [this, paths]() { StartLocalHash(paths, { L"CRC32" }, false); });
+        add(L"CRC-64", true, [this, paths]() { StartLocalHash(paths, { L"CRC64" }, false); });
+        add(L"XXH64", true, [this, paths]() { StartLocalHash(paths, { L"XXH64" }, false); });
+        add(L"MD5", true, [this, paths]() { StartLocalHash(paths, { L"MD5" }, false); });
+        add(L"SHA-1", true, [this, paths]() { StartLocalHash(paths, { L"SHA1" }, false); });
+        add(L"SHA-256", true, [this, paths]() { StartLocalHash(paths, { L"SHA256" }, false); });
+        add(L"SHA-384", true, [this, paths]() { StartLocalHash(paths, { L"SHA384" }, false); });
+        add(L"SHA-512", true, [this, paths]() { StartLocalHash(paths, { L"SHA512" }, false); });
+        add(L"SHA3-256", true, [this, paths]() { StartLocalHash(paths, { L"SHA3-256" }, false); });
+        add(L"BLAKE2sp", true, [this, paths]() { StartLocalHash(paths, { L"BLAKE2sp" }, false); });
+        add(L"*", true, [this, paths]() { StartLocalHash(paths, { L"*" }, false); });
+        AppendMenuSeparator(items, lastSep);
+
+        const std::wstring hashTitle = L"SHA-256 -> " + UI::GetLeafName(ComputeHashTargetPath(paths));
+        add(hashTitle, true, [this, paths]()
+        {
+            Core::UpdateRequest request;
+            request.archivePath = ComputeHashTargetPath(paths);
+            request.action = Core::UpdateAction::Add;
+            request.items = paths;
+            request.compress.format = L"hash";
+            StartUpdate(std::move(request), false);
+        });
+        add(zh ? L"测试压缩包 : 校验和" : L"Test archive : Checksum", paths.size() == 1, [this, paths]()
+        {
+            StartExtractionFrom(paths[0], {}, L"", true, L"");
+        });
+
+        parent.Items().Append(crc);
+        return crc;
+    }
+
+    MenuFlyoutSubItem MainWindow::BuildSystemSubMenu(const std::vector<std::wstring>& paths)
+    {
+        if (paths.empty() || m_inArchive)
+        {
+            return nullptr;
+        }
+        using ComPtr = winrt::com_ptr<IContextMenu>;
+        (void)sizeof(ComPtr);
+
+        winrt::com_ptr<IShellItemArray> array;
+        if (paths.size() == 1)
+        {
+            winrt::com_ptr<IShellItem> item;
+            if (FAILED(::SHCreateItemFromParsingName(paths[0].c_str(), nullptr, IID_PPV_ARGS(item.put()))) || !item)
+            {
+                return nullptr;
+            }
+            if (FAILED(::SHCreateShellItemArrayFromShellItem(item.get(), IID_PPV_ARGS(array.put()))) || !array)
+            {
+                return nullptr;
+            }
+        }
+        else
+        {
+            std::vector<LPCITEMIDLIST> pidls;
+            for (const auto& path : paths)
+            {
+                PIDLIST_ABSOLUTE pidl = nullptr;
+                if (SUCCEEDED(::SHParseDisplayName(path.c_str(), nullptr, &pidl, 0, nullptr)) && pidl != nullptr)
+                {
+                    pidls.push_back(pidl);
+                }
+            }
+            const HRESULT hr = pidls.empty()
+                ? E_FAIL
+                : ::SHCreateShellItemArrayFromIDLists(static_cast<UINT>(pidls.size()), pidls.data(), array.put());
+            for (LPCITEMIDLIST pidl : pidls)
+            {
+                ::CoTaskMemFree(const_cast<PIDLIST_ABSOLUTE>(pidl));
+            }
+            if (FAILED(hr) || !array)
+            {
+                return nullptr;
+            }
+        }
+
+        winrt::com_ptr<IContextMenu> contextMenu;
+        if (FAILED(array->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(contextMenu.put()))) || !contextMenu)
+        {
+            return nullptr;
+        }
+        HMENU menu = ::CreatePopupMenu();
+        if (menu == nullptr)
+        {
+            return nullptr;
+        }
+        const UINT firstId = 1;
+        const HRESULT queryResult = contextMenu->QueryContextMenu(menu, 0, firstId, firstId + 0x6FFF, CMF_NORMAL | CMF_EXPLORE);
+        if (FAILED(queryResult))
+        {
+            ::DestroyMenu(menu);
+            return nullptr;
+        }
+
+        auto holder = std::make_shared<winrt::com_ptr<IContextMenu>>(contextMenu);
+        MenuFlyoutSubItem system;
+        system.Text(m_uiLanguage == UI::UiLanguage::Chinese ? L"系统" : L"System");
+
+        std::function<void(MenuItemList const&, HMENU, std::shared_ptr<winrt::com_ptr<IContextMenu>>)> populate;
+        populate = [firstId, &populate](MenuItemList const& items, HMENU hmenu, std::shared_ptr<winrt::com_ptr<IContextMenu>> cm)
+        {
+            bool lastSep = false;
+            const int count = ::GetMenuItemCount(hmenu);
+            for (int index = 0; index < count; ++index)
+            {
+                MENUITEMINFOW info{};
+                info.cbSize = sizeof(info);
+                info.fMask = MIIM_FTYPE | MIIM_ID | MIIM_STATE | MIIM_SUBMENU;
+                if (!::GetMenuItemInfoW(hmenu, static_cast<UINT>(index), TRUE, &info))
+                {
+                    continue;
+                }
+                if ((info.fType & MFT_SEPARATOR) != 0)
+                {
+                    AppendMenuSeparator(items, lastSep);
+                    continue;
+                }
+                std::wstring text;
+                const int length = ::GetMenuStringW(hmenu, static_cast<UINT>(index), nullptr, 0, MF_BYPOSITION);
+                if (length > 0)
+                {
+                    std::vector<wchar_t> buffer(static_cast<size_t>(length) + 1, L'\0');
+                    const int copied = ::GetMenuStringW(hmenu, static_cast<UINT>(index), buffer.data(), length + 1, MF_BYPOSITION);
+                    if (copied > 0)
+                    {
+                        text.assign(buffer.data(), static_cast<size_t>(copied));
+                    }
+                }
+                text = StripAmpersands(text);
+                if (text.empty())
+                {
+                    continue;
+                }
+                const bool enabled = (info.fState & (MF_GRAYED | MF_DISABLED)) == 0;
+                if (info.hSubMenu != nullptr)
+                {
+                    MenuFlyoutSubItem sub;
+                    sub.Text(H(text));
+                    sub.IsEnabled(enabled);
+                    populate(sub.Items(), info.hSubMenu, cm);
+                    if (sub.Items().Size() > 0)
+                    {
+                        items.Append(sub);
+                        lastSep = false;
+                    }
+                    continue;
+                }
+                if (info.wID < firstId)
+                {
+                    continue;
+                }
+                const UINT commandOffset = info.wID - firstId;
+                MenuFlyoutItem item;
+                item.Text(H(text));
+                item.IsEnabled(enabled);
+                item.Click([cm, commandOffset](IInspectable const&, RoutedEventArgs const&)
+                {
+                    if (!cm || !*cm || !cm->get())
+                    {
+                        return;
+                    }
+                    CMINVOKECOMMANDINFO cmd{};
+                    cmd.cbSize = sizeof(cmd);
+                    cmd.fMask = 0;
+                    cmd.hwnd = ::GetActiveWindow();
+                    cmd.lpVerb = MAKEINTRESOURCEA(commandOffset);
+                    cmd.nShow = SW_SHOWNORMAL;
+                    (*cm)->InvokeCommand(&cmd);
+                });
+                items.Append(item);
+                lastSep = false;
+            }
+        };
+        populate(system.Items(), menu, holder);
+        ::DestroyMenu(menu);
+        if (system.Items().Size() == 0)
+        {
+            return nullptr;
+        }
+        return system;
+    }
+
+    void MainWindow::StartLocalHash(const std::vector<std::wstring>& paths, const std::vector<std::wstring>& methods, bool showTotalOnly)
+    {
+        if (paths.empty())
+        {
+            return;
+        }
+        if (m_extractActive || m_updateActive)
+        {
+            StatusText().Text(L"Another operation is already running");
+            return;
+        }
+        auto alive = m_alive;
+        auto dispatcher = m_dispatcher;
+        const UI::UiLanguage language = m_uiLanguage;
+        std::thread([this, alive, dispatcher, language, paths, methods, showTotalOnly]()
+        {
+            Core::HashRequest request;
+            request.methods = methods;
+            request.items = paths;
+            Core::HashResult result;
+            try
+            {
+                result = Core::ComputeHashes(request, {});
+            }
+            catch (...)
+            {
+                result.ok = false;
+                result.errorMessage = L"Unexpected error";
+            }
+            const bool zh = (language == UI::UiLanguage::Chinese);
+            std::wstring text;
+            if (result.ok)
+            {
+                if (!showTotalOnly)
+                {
+                    for (const auto& entry : result.entries)
+                    {
+                        text += entry.path + L"\r\n";
+                        for (const auto& value : entry.hashes)
+                        {
+                            text += L"  " + value.name + L": " + value.hex + L"\r\n";
+                        }
+                        text += L"\r\n";
+                    }
+                }
+                if (!result.totalHashes.empty())
+                {
+                    text += (zh ? L"总计:\r\n" : L"Total:\r\n");
+                    for (const auto& value : result.totalHashes)
+                    {
+                        text += L"  " + value.name + L": " + value.hex + L"\r\n";
+                    }
+                }
+            }
+            else
+            {
+                text = result.errorMessage.empty() ? L"Hashing failed" : result.errorMessage;
+            }
+            const std::wstring title = zh ? L"校验和" : L"Checksum";
+            dispatcher.TryEnqueue([this, alive, title, text]()
+            {
+                if (alive->load())
+                {
+                    ShowInfo(title, text);
+                }
+            });
+        }).detach();
+    }
+
+    void MainWindow::ShowHashResults(std::wstring title, std::wstring text)
+    {
+        ShowInfo(std::move(title), std::move(text));
+    }
+
+    void MainWindow::QuickCompress(const std::vector<std::wstring>& paths, const std::wstring& format)
+    {
+        if (paths.empty() || m_inArchive)
+        {
+            return;
+        }
+        if (m_extractActive || m_updateActive)
+        {
+            StatusText().Text(L"Another operation is already running");
+            return;
+        }
+        const std::wstring extension = (format == L"zip") ? L".zip" : L".7z";
+        Core::UpdateRequest request;
+        request.archivePath = ComputeArchiveTargetPath(paths, extension);
+        request.action = Core::UpdateAction::Add;
+        request.items = paths;
+        request.wildcardItems = true;
+        request.compress.format = format;
+        request.compress.level = m_settings.compressLevel;
+        request.compress.threads = m_settings.compressThreads;
+        if (format == L"7z")
+        {
+            request.compress.solid = m_settings.compressSolid ? 1 : 0;
+        }
+        StartUpdate(std::move(request), false);
+    }
+
+    void MainWindow::ExtractLocalArchive(std::wstring archivePath, int mode)
+    {
+        if (archivePath.empty())
+        {
+            return;
+        }
+        if (m_extractActive || m_updateActive || m_extract.IsRunning() || m_update.IsRunning())
+        {
+            StatusText().Text(L"Another operation is already running");
+            return;
+        }
+        if (mode == 0)
+        {
+            PickFolderAndExtractLocalAsync(archivePath);
+            return;
+        }
+        const std::wstring parent = UI::GetParentPath(archivePath);
+        if (mode == 3)
+        {
+            StartExtractionFrom(archivePath, {}, L"", true, L"");
+            return;
+        }
+        const std::wstring outputDir = (mode == 2)
+            ? UI::JoinPath(parent, ComputeExtractFolderName(archivePath))
+            : parent;
+        StartExtractionFrom(archivePath, {}, outputDir, false, L"");
+    }
+
+    fire_and_forget MainWindow::PickFolderAndExtractLocalAsync(std::wstring archivePath)
+    {
+        auto lifetime = get_strong();
+        if (m_extractActive || archivePath.empty())
+        {
+            co_return;
+        }
+        std::wstring picked;
+        try
+        {
+            const std::wstring startFolder = UI::GetParentPath(archivePath);
+            winrt::Microsoft::Windows::Storage::Pickers::FolderPicker picker(this->AppWindow().Id());
+            picker.CommitButtonText(L"Extract here");
+            if (!startFolder.empty() && Core::IsDirectory(startFolder))
+            {
+                try
+                {
+                    picker.SuggestedStartFolder(H(startFolder));
+                }
+                catch (...)
+                {
+                }
+            }
+            const auto result = co_await picker.PickSingleFolderAsync();
+            if (result)
+            {
+                picked = ToStd(result.Path());
+            }
+        }
+        catch (...)
+        {
+            StatusText().Text(L"Folder picker is not available");
+            co_return;
+        }
+        if (!picked.empty())
+        {
+            StartExtractionFrom(std::move(archivePath), {}, picked, false, L"");
+        }
+    }
+
+    fire_and_forget MainWindow::CopyMoveToFolderAsync(std::vector<std::wstring> paths, bool move)
+    {
+        auto lifetime = get_strong();
+        if (paths.empty() || m_inArchive)
+        {
+            co_return;
+        }
+        std::wstring picked;
+        try
+        {
+            winrt::Microsoft::Windows::Storage::Pickers::FolderPicker picker(this->AppWindow().Id());
+            picker.CommitButtonText(move ? L"Move here" : L"Copy here");
+            const auto result = co_await picker.PickSingleFolderAsync();
+            if (result)
+            {
+                picked = ToStd(result.Path());
+            }
+        }
+        catch (...)
+        {
+            StatusText().Text(L"Folder picker is not available");
+            co_return;
+        }
+        if (picked.empty())
+        {
+            co_return;
+        }
+        int failed = 0;
+        for (const auto& path : paths)
+        {
+            std::wstring resultPath;
+            if (!PasteLocalItem(path, picked, move, resultPath))
+            {
+                ++failed;
+            }
+        }
+        if (failed > 0)
+        {
+            ShowInfo(move ? L"Move To" : L"Copy To", std::to_wstring(failed) + L" item(s) could not be copied or moved.");
+        }
+        else
+        {
+            StatusText().Text(H((move ? L"Moved " : L"Copied ") + std::to_wstring(paths.size()) + L" item(s) to " + picked));
+        }
+    }
+
+    void MainWindow::OpenItemOutside(winrt::SevenZip::Fm::FileItem const& item, bool preferEditVerb)
+    {
+        if (!item || m_inArchive)
+        {
+            return;
+        }
+        const std::wstring path = ToStd(item.FullPath());
+        if (preferEditVerb)
+        {
+            const HINSTANCE result = ::ShellExecuteW(nullptr, L"edit", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if (reinterpret_cast<INT_PTR>(result) > 32)
+            {
+                return;
+            }
+        }
+        LaunchShell(path);
+    }
+
+    void MainWindow::CreateFolderOrFile(bool isFolder)
+    {
+        if (m_inArchive || m_extractActive || m_updateActive)
+        {
+            return;
+        }
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        PromptInput(isFolder ? (zh ? L"新建文件夹" : L"Create Folder") : (zh ? L"新建文件" : L"Create File"),
+            zh ? L"请输入名称:" : L"Enter a name:", L"",
+            [this, isFolder](bool ok, std::wstring name)
+        {
+            if (!ok)
+            {
+                return;
+            }
+            name = TrimText(name);
+            if (name.empty())
+            {
+                return;
+            }
+            if (name.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos)
+            {
+                ShowInfo(L"Create", L"The name contains characters that are not allowed:\n" + name);
+                return;
+            }
+            const std::wstring target = UI::JoinPath(m_location.path, name);
+            if (Core::PathExists(target))
+            {
+                ShowInfo(L"Create", L"An item with this name already exists:\n" + target);
+                return;
+            }
+            if (isFolder)
+            {
+                if (!::CreateDirectoryW(target.c_str(), nullptr))
+                {
+                    ShowInfo(L"Create Folder", L"Cannot create the folder. Windows error: " + std::to_wstring(::GetLastError()));
+                    return;
+                }
+            }
+            else
+            {
+                HANDLE file = ::CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (file == INVALID_HANDLE_VALUE)
+                {
+                    ShowInfo(L"Create File", L"Cannot create the file. Windows error: " + std::to_wstring(::GetLastError()));
+                    return;
+                }
+                ::CloseHandle(file);
+            }
+            NavigateLocal(m_location.path, false);
+            StatusText().Text(H(L"Created " + name));
+        });
+    }
+
+    void MainWindow::CreateLinkFromSelection()
+    {
+        if (m_inArchive || m_extractActive || m_updateActive)
+        {
+            return;
+        }
+        const auto selected = SelectedItems();
+        if (selected.size() != 1)
+        {
+            return;
+        }
+        const auto item = selected[0];
+        const std::wstring target = ToStd(item.FullPath());
+        const bool isDir = item.IsDirectory();
+        const std::wstring defaultLink = UI::JoinPath(m_location.path, L"Link to " + ToStd(item.Name()));
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        PromptInput(zh ? L"创建链接" : L"Create Link", zh ? L"请输入链接路径:" : L"Enter the link path:", defaultLink,
+            [this, target, isDir](bool ok, std::wstring linkPath)
+        {
+            if (!ok)
+            {
+                return;
+            }
+            linkPath = TrimText(linkPath);
+            if (linkPath.empty())
+            {
+                return;
+            }
+            if (linkPath.find_first_of(L"\\/:") == std::wstring::npos)
+            {
+                linkPath = UI::JoinPath(m_location.path, linkPath);
+            }
+            else
+            {
+                linkPath = MakeFullPath(linkPath);
+            }
+            if (Core::PathExists(linkPath))
+            {
+                ShowInfo(L"Link", L"An item with this name already exists:\n" + linkPath);
+                return;
+            }
+#ifndef SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
+#define SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE 0x2
+#endif
+            BOOL created = FALSE;
+            if (isDir)
+            {
+                created = ::CreateSymbolicLinkW(linkPath.c_str(), target.c_str(), SYMBOLIC_LINK_FLAG_DIRECTORY | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE);
+            }
+            else
+            {
+                created = ::CreateHardLinkW(linkPath.c_str(), target.c_str(), nullptr);
+                if (!created)
+                {
+                    created = ::CreateSymbolicLinkW(linkPath.c_str(), target.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE);
+                }
+            }
+            if (!created)
+            {
+                ShowInfo(L"Create Link", L"Cannot create the link. Windows error: " + std::to_wstring(::GetLastError()));
+                return;
+            }
+            NavigateLocal(m_location.path, false);
+            StatusText().Text(H(L"Created link: " + linkPath));
+        });
+    }
+
+    void MainWindow::SplitSelectedFile()
+    {
+        if (m_inArchive || m_extractActive || m_updateActive)
+        {
+            return;
+        }
+        const auto selected = SelectedItems();
+        if (selected.size() != 1 || selected[0].IsDirectory())
+        {
+            StatusText().Text(L"Select a single file to split");
+            return;
+        }
+        const std::wstring source = ToStd(selected[0].FullPath());
+        const bool zh = (m_uiLanguage == UI::UiLanguage::Chinese);
+        PromptInput(zh ? L"拆分文件" : L"Split file", zh ? L"请输入分卷大小（例如 10m、700m、1g）:" : L"Enter the volume size (e.g. 10m, 700m, 1g):", L"10m",
+            [this, source](bool ok, std::wstring text)
+        {
+            if (!ok)
+            {
+                return;
+            }
+            std::uint64_t volumeSize = 0;
+            if (!UI::ParseSizeText(TrimText(text), volumeSize) || volumeSize == 0)
+            {
+                ShowInfo(L"Split file", L"Invalid volume size: " + text);
+                return;
+            }
+            HANDLE input = ::CreateFileW(source.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (input == INVALID_HANDLE_VALUE)
+            {
+                ShowInfo(L"Split file", L"Cannot open the file. Windows error: " + std::to_wstring(::GetLastError()));
+                return;
+            }
+            LARGE_INTEGER fileSize{};
+            if (!::GetFileSizeEx(input, &fileSize))
+            {
+                ::CloseHandle(input);
+                ShowInfo(L"Split file", L"Cannot read the file size.");
+                return;
+            }
+            std::uint64_t remaining = static_cast<std::uint64_t>(fileSize.QuadPart);
+            if (remaining == 0)
+            {
+                ::CloseHandle(input);
+                ShowInfo(L"Split file", L"The file is empty.");
+                return;
+            }
+            std::vector<char> buffer(1u << 20);
+            int part = 1;
+            bool failed = false;
+            while (remaining > 0 && !failed)
+            {
+                wchar_t suffix[16]{};
+                std::swprintf(suffix, 16, L".%03d", part++);
+                const std::wstring partPath = source + suffix;
+                HANDLE output = ::CreateFileW(partPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (output == INVALID_HANDLE_VALUE)
+                {
+                    failed = true;
+                    break;
+                }
+                std::uint64_t partRemaining = (std::min)(volumeSize, remaining);
+                while (partRemaining > 0 && !failed)
+                {
+                    const DWORD toRead = static_cast<DWORD>((std::min)(partRemaining, static_cast<std::uint64_t>(buffer.size())));
+                    DWORD read = 0;
+                    if (!::ReadFile(input, buffer.data(), toRead, &read, nullptr) || read == 0)
+                    {
+                        failed = true;
+                        break;
+                    }
+                    DWORD written = 0;
+                    if (!::WriteFile(output, buffer.data(), read, &written, nullptr) || written != read)
+                    {
+                        failed = true;
+                        break;
+                    }
+                    partRemaining -= read;
+                    remaining -= read;
+                }
+                ::CloseHandle(output);
+            }
+            ::CloseHandle(input);
+            if (failed)
+            {
+                ShowInfo(L"Split file", L"Splitting the file failed.");
+                return;
+            }
+            NavigateLocal(m_location.path, false);
+            StatusText().Text(H(L"Split into " + std::to_wstring(part - 1) + L" volume(s)"));
+        });
+    }
+
+    void MainWindow::CombineSelectedFiles()
+    {
+        if (m_inArchive || m_extractActive || m_updateActive)
+        {
+            return;
+        }
+        std::vector<std::wstring> files;
+        for (const auto& item : SelectedItems())
+        {
+            if (!item.IsDirectory())
+            {
+                files.push_back(ToStd(item.FullPath()));
+            }
+        }
+        if (files.size() < 2)
+        {
+            StatusText().Text(L"Select two or more files to combine");
+            return;
+        }
+        std::sort(files.begin(), files.end(), [](const std::wstring& a, const std::wstring& b)
+        {
+            return CompareNoCase(UI::GetLeafName(a), UI::GetLeafName(b)) < 0;
+        });
+        const std::wstring firstLeaf = UI::GetLeafName(files[0]);
+        const size_t dot = firstLeaf.find_last_of(L'.');
+        std::wstring baseLeaf = L"combined";
+        if (dot != std::wstring::npos && dot > 0 && IsAllDigitsName(firstLeaf.substr(dot + 1)))
+        {
+            baseLeaf = firstLeaf.substr(0, dot);
+        }
+        const std::wstring targetDir = UI::GetParentPath(files[0]);
+        const std::wstring outputPath = UI::JoinPath(targetDir, baseLeaf);
+        if (Core::PathExists(outputPath))
+        {
+            ShowInfo(L"Combine files", L"The target file already exists:\n" + outputPath);
+            return;
+        }
+        HANDLE output = ::CreateFileW(outputPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (output == INVALID_HANDLE_VALUE)
+        {
+            ShowInfo(L"Combine files", L"Cannot create the output file. Windows error: " + std::to_wstring(::GetLastError()));
+            return;
+        }
+        std::vector<char> buffer(1u << 20);
+        bool failed = false;
+        for (const auto& filePath : files)
+        {
+            if (EqualsNoCase(MakeFullPath(filePath), MakeFullPath(outputPath)))
+            {
+                continue;
+            }
+            HANDLE input = ::CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (input == INVALID_HANDLE_VALUE)
+            {
+                failed = true;
+                break;
+            }
+            for (;;)
+            {
+                DWORD read = 0;
+                if (!::ReadFile(input, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr))
+                {
+                    failed = true;
+                    break;
+                }
+                if (read == 0)
+                {
+                    break;
+                }
+                DWORD written = 0;
+                if (!::WriteFile(output, buffer.data(), read, &written, nullptr) || written != read)
+                {
+                    failed = true;
+                    break;
+                }
+            }
+            ::CloseHandle(input);
+            if (failed)
+            {
+                break;
+            }
+        }
+        ::CloseHandle(output);
+        if (failed)
+        {
+            ::DeleteFileW(outputPath.c_str());
+            ShowInfo(L"Combine files", L"Combining the files failed.");
+            return;
+        }
+        NavigateLocal(m_location.path, false);
+        StatusText().Text(H(L"Combined into " + baseLeaf));
     }
 }
 

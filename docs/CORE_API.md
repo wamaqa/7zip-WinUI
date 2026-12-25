@@ -95,13 +95,15 @@ struct ArchiveListing {
     std::vector<ArchiveEntry> entries;
 };
 
-ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr);
+ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr, const std::wstring& archiveType = {});
 bool IsArchiveFile(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr);
 ```
 
 - 使用 `CArchiveLink::Open_Strict` 尝试所有已注册格式；支持多卷（`.001`）与嵌套归档（返回最内层归档条目）。
 - 加密头部的 7z/zip 会触发 `passwordCallback`；用户取消时 `canceled=true`。
 - 打开失败时 `error` 为可读文本（如 `"Cannot open the file as archive"`、`"Cannot open encrypted archive. Wrong password?"`）。
+- `archiveType` 可强制归档类型，语义同 7-Zip `-t`：`"7z"`、`"zip"`、`"*"`、`"#"`、`"#:e"` 等（经原版 `ParseOpenTypes`）；空 = 自动探测。
+- Core 还会注册 7-Zip 的内存 `hash` 归档处理器（`Codecs_AddHashArcHandler`）：`ListArchive(path, nullptr, L"hash")` 及 `UpdateArchive` 的 `format = L"hash"` 可读写 `.sha256` 校验文件。
 - `IsArchiveFile` 等价于 `ListArchive(...).ok`；目录返回 `false`。
 
 示例：
@@ -140,6 +142,8 @@ struct ExtractRequest {
     bool passwordDefined = false;
     std::wstring password;
     std::vector<std::wstring> items; // 归档内路径或通配符；空 = 全部
+    std::wstring archiveType;        // 强制归档类型（-t 语法；空 = 自动）；如 "hash" 用于校验 .sha256
+    bool eliminateDuplicateFolder = false; // -spe：消除与输出目录同名的重复根文件夹
 };
 
 struct ExtractProgress {
@@ -176,6 +180,7 @@ ExtractResult ExtractArchive(const ExtractRequest& request, const ExtractCallbac
 - **覆盖模式**：`Overwrite`/`Skip`/`AutoRename` 由 7-Zip 内部处理；`Ask` 时对每个已存在文件调用 `askOverwrite`。`YesToAll/NoToAll` 由 7-Zip 记录并在后续生效；`Cancel` 使整个操作取消（`canceled=true`）。若 `Ask` 模式未提供 `askOverwrite`，默认返回 `AutoRename`（避免静默覆盖）。
 - **密码**：若 `passwordDefined=true`，第一次请求密码直接使用该密码（不弹提示）；之后/未提供时通过 `getPassword` 询问。无 `getPassword` 回调且已提供密码时重用该密码。
 - **条目过滤**：`items` 通过 7-Zip wildcard `CCensor` 匹配；传入目录路径（如 `sub`）会包含整个子树。
+- **输出目录中的 `*`**：`outputDir` 里的 `*` 会按原版 7zG 默认行为替换为归档默认名（`OutDirMode = k_ReplaceAsterisk`），例如 `C:\out\*` → `C:\out\<archive>`；`eliminateDuplicateFolder`（`-spe`）对应 `CExtractOptions::ElimDup`。
 - **错误处理**：非 `S_OK` 的条目结果/消息累加 `errors` 并触发 `onMessage`；最终 `ok=false, exitCode=2`（若 `hr==S_OK` 但有错误也记为 `2`）。`onMessage` 的首条错误同时用于 `errorMessage`。成功结束时最后一条进度会把 `completedBytes` 对齐到 `totalBytes`（若已知）。
 - 返回的 `files/folders/unpackSize/packSize` 来自 7-Zip `CDecompressStat`。
 

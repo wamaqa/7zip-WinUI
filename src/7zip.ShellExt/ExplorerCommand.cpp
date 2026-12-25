@@ -158,36 +158,114 @@ namespace
         return {};
     }
 
-    bool ShellExecuteFile(const std::wstring& file, const std::wstring& arguments, const std::wstring& directory)
+    // Launch 7zG/7zFM and return the process handle (when available) so the caller can
+    // wait for the process before deleting a temporary item-list file.
+    HANDLE ShellExecuteFile(const std::wstring& file, const std::wstring& arguments, const std::wstring& directory)
     {
         if (file.empty())
         {
-            return false;
+            return nullptr;
         }
         SHELLEXECUTEINFOW info{};
         info.cbSize = sizeof(info);
-        info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+        info.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS;
         info.lpVerb = L"open";
         info.lpFile = file.c_str();
         info.lpParameters = arguments.empty() ? nullptr : arguments.c_str();
         info.lpDirectory = directory.empty() ? nullptr : directory.c_str();
         info.nShow = SW_SHOWNORMAL;
-        return ::ShellExecuteExW(&info) != FALSE;
+        if (!::ShellExecuteExW(&info))
+        {
+            return nullptr;
+        }
+        return info.hProcess;
     }
 
-    bool LaunchInvocation(const Invocation& invocation)
+    HANDLE LaunchInvocation(const Invocation& invocation)
     {
         const std::wstring exe = ResolveExecutable(invocation.executable);
         if (!exe.empty())
         {
             // Run 7zG/7zFM from its own folder so self-contained Windows App SDK runtime files resolve.
-            if (ShellExecuteFile(exe, invocation.arguments, ParentDirectoryOf(exe)))
+            if (HANDLE process = ShellExecuteFile(exe, invocation.arguments, ParentDirectoryOf(exe)))
             {
-                return true;
+                return process;
             }
         }
         // Fallback: AppExecutionAlias declared in the package manifest (7zG.exe / 7zFM.exe on PATH).
         return ShellExecuteFile(invocation.executable, invocation.arguments, {});
+    }
+
+    bool SupportsItemListFile(CommandId id)
+    {
+        switch (id)
+        {
+        case CommandId::AddToArchive:
+        case CommandId::Compress7z:
+        case CommandId::CompressZip:
+        case CommandId::HashCRC32:
+        case CommandId::HashCRC64:
+        case CommandId::HashXXH64:
+        case CommandId::HashMD5:
+        case CommandId::HashSHA1:
+        case CommandId::HashSHA256:
+        case CommandId::HashSHA384:
+        case CommandId::HashSHA512:
+        case CommandId::HashSHA3_256:
+        case CommandId::HashBLAKE2sp:
+        case CommandId::HashAll:
+        case CommandId::HashGenerateSHA256:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // Writes the selected paths as a UTF-16LE list file (BOM included) for "-i@<file>".
+    // Keeps the command line far below the 32767-character CreateProcess limit for large
+    // selections. Returns an empty string when the file cannot be created.
+    std::wstring WriteItemListFile(const SelectionInfo& selection)
+    {
+        wchar_t tempDir[MAX_PATH + 1]{};
+        const DWORD tempLength = ::GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+        if (tempLength == 0 || tempLength >= ARRAYSIZE(tempDir))
+        {
+            return {};
+        }
+        static std::atomic<unsigned> s_counter{ 0 };
+        const unsigned counter = s_counter.fetch_add(1, std::memory_order_relaxed);
+        const std::wstring path = std::wstring(tempDir, tempLength) + L"7zipShellExt_" + std::to_wstring(::GetCurrentProcessId())
+            + L"_" + std::to_wstring(counter) + L".lst";
+
+        HANDLE file = ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+        {
+            return {};
+        }
+        std::string bytes;
+        bytes.push_back('\xFF');
+        bytes.push_back('\xFE');
+        for (const auto& item : selection.items)
+        {
+            for (wchar_t c : item.path)
+            {
+                bytes.push_back(static_cast<char>(c & 0xFF));
+                bytes.push_back(static_cast<char>((c >> 8) & 0xFF));
+            }
+            bytes.push_back('\r');
+            bytes.push_back(0);
+            bytes.push_back('\n');
+            bytes.push_back(0);
+        }
+        DWORD written = 0;
+        const BOOL ok = ::WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr);
+        ::CloseHandle(file);
+        if (!ok || written != bytes.size())
+        {
+            ::DeleteFileW(path.c_str());
+            return {};
+        }
+        return path;
     }
 
     SelectionInfo LoadSelection(IShellItemArray* array)
@@ -453,11 +531,40 @@ public:
                 return E_INVALIDARG;
             }
             const SelectionInfo selection = GetSelectionCache().Get(psiItemArray);
-            const std::vector<Invocation> invocations = BuildInvocations(m_id, selection);
+            std::vector<Invocation> invocations = BuildInvocations(m_id, selection);
             if (invocations.empty())
             {
                 return E_FAIL;
             }
+
+            // Large selections are passed via a list file (-i@) instead of the command line.
+            std::wstring listFile;
+            if (SupportsItemListFile(m_id) && selection.items.size() > 1)
+            {
+                size_t totalCharacters = 0;
+                for (const auto& item : selection.items)
+                {
+                    totalCharacters += item.path.size() + 3;
+                }
+                if (totalCharacters > 8000)
+                {
+                    listFile = WriteItemListFile(selection);
+                    if (!listFile.empty())
+                    {
+                        std::vector<Invocation> withList = BuildInvocations(m_id, selection, listFile);
+                        if (!withList.empty())
+                        {
+                            invocations = std::move(withList);
+                        }
+                        else
+                        {
+                            ::DeleteFileW(listFile.c_str());
+                            listFile.clear();
+                        }
+                    }
+                }
+            }
+
             // Do not call ShellExecuteExW on the COM call thread: Explorer is waiting
             // for Invoke to return, and launching through the shell can call back into
             // the shell UI (a classic context-menu deadlock/hang). Hand the launch to a
@@ -466,12 +573,30 @@ public:
             ComPtr<ExplorerCommand> self;
             self.Attach(this);
             self->AddRef();
-            std::thread([self = std::move(self), invocations]() mutable
+            std::thread([self = std::move(self), invocations = std::move(invocations), listFile = std::move(listFile)]() mutable
             {
                 const HRESULT initResult = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                std::vector<HANDLE> processes;
                 for (const auto& invocation : invocations)
                 {
-                    LaunchInvocation(invocation);
+                    if (HANDLE process = LaunchInvocation(invocation))
+                    {
+                        processes.push_back(process);
+                    }
+                }
+                if (!listFile.empty())
+                {
+                    // The launch may be asynchronous (7zG starts and reads the list file during
+                    // startup); wait for the launched processes before deleting the file.
+                    for (HANDLE process : processes)
+                    {
+                        ::WaitForSingleObject(process, 60000);
+                    }
+                    ::DeleteFileW(listFile.c_str());
+                }
+                for (HANDLE process : processes)
+                {
+                    ::CloseHandle(process);
                 }
                 if (SUCCEEDED(initResult))
                 {

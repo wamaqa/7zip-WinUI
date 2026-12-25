@@ -775,6 +775,9 @@ int main()
         CheckEq(FormatCount(1234567), L"1,234,567", L"UI: FormatCount grouping");
         CheckEq(FormatCrc32(true, 0xA1B2C3D4u), L"A1B2C3D4", L"UI: FormatCrc32");
         CheckEq(FormatPercent(1, 4), L"25%", L"UI: FormatPercent");
+        CheckEq(FormatDuration(0), L"00:00:00", L"UI: FormatDuration zero");
+        CheckEq(FormatDuration(3661), L"01:01:01", L"UI: FormatDuration 1h1m1s");
+        CheckEq(FormatDuration(360000), L"100:00:00", L"UI: FormatDuration hours not clamped");
         CheckEq(StripExtension(L"archive.tar.gz"), L"archive.tar", L"UI: StripExtension");
         CheckEq(GetParentPath(L"C:\\folder\\file.txt"), L"C:\\folder", L"UI: GetParentPath");
         CheckEq(GetParentPath(L"C:\\folder"), L"C:\\", L"UI: GetParentPath to drive root");
@@ -911,12 +914,16 @@ int main()
         req.compress.format = L"7z";
         req.compress.level = 5;
         int updateProgressCalls = 0;
+        UpdateProgress lastUpdateProgress;
         UpdateCallbacks ucb;
-        ucb.onProgress = [&](const UpdateProgress&) { ++updateProgressCalls; };
+        ucb.onProgress = [&](const UpdateProgress& p) { ++updateProgressCalls; lastUpdateProgress = p; };
         auto ures = UpdateArchive(req, ucb);
         if (!ures.ok) std::fwprintf(stderr, L"  create 7z error: %d %s\n", ures.exitCode, ures.errorMessage.c_str());
         Check(ures.ok && ures.exitCode == 0 && PathExists(arc7z) && ures.archiveSize > 0, L"Update: create new 7z archive");
         Check(updateProgressCalls > 0, L"Update: progress callback invoked");
+        Check(lastUpdateProgress.totalBytes > 0, L"Update: progress reports total bytes");
+        Check(lastUpdateProgress.totalItems == 3, L"Update: progress reports total item count");
+        Check(lastUpdateProgress.completedItems == 3, L"Update: progress reports completed item count");
 
         auto listing = ListArchive(arc7z);
         Check(listing.ok && listing.formatName == L"7z", L"Update: created archive opens as 7z");
@@ -1167,6 +1174,123 @@ int main()
         req.compress.format = L"no_such_format";
         ures = UpdateArchive(req, {});
         Check(!ures.ok && ures.exitCode == 7 && !ures.errorMessage.empty(), L"Update: unknown format is a user error");
+
+        // ---- CLI switches for the shell extension: -ad / -spe / -saa / -sae / -i@ ----
+        auto parsed = ParseCommandLine({ L"x", L"a.7z", L"-oC:\\out", L"-ad", L"-spe" });
+        if (!parsed.ok) std::fwprintf(stderr, L"  parse error: %s\n", parsed.error.c_str());
+        Check(parsed.ok && parsed.showDialog && parsed.eliminateDuplicateFolder, L"CLI: -ad and -spe parsed");
+        parsed = ParseCommandLine({ L"a", L"-ad", L"-saa", L"--", L"C:\\out\\data", L"C:\\in\\a.txt" });
+        Check(parsed.ok && parsed.command == CommandType::Add && parsed.showDialog && parsed.addExtension && !parsed.noExtension
+            && parsed.archivePath == L"C:\\out\\data" && parsed.items.size() == 1 && parsed.items[0] == L"C:\\in\\a.txt",
+            L"CLI: a -ad -saa -- archive items");
+        parsed = ParseCommandLine({ L"a", L"-thash", L"-sae", L"--", L"C:\\out\\x.sha256", L"C:\\in\\a.txt" });
+        Check(parsed.ok && parsed.archiveType == L"hash" && parsed.noExtension && parsed.archivePath == L"C:\\out\\x.sha256",
+            L"CLI: a -thash -sae");
+
+        const std::wstring listPath = root + L"\\items.lst";
+        {
+            const std::wstring lines = std::wstring(L"\uFEFF") + work + L"\\a.txt\r\n" + work + L"\\b.txt\r\n";
+            std::ofstream listStream(listPath, std::ios::binary | std::ios::trunc);
+            listStream.write(reinterpret_cast<const char*>(lines.data()), static_cast<std::streamsize>(lines.size() * sizeof(wchar_t)));
+            Check(listStream.good(), L"CLI: list file fixture written");
+        }
+        parsed = ParseCommandLine({ L"a", L"-t7z", L"-sae", L"-i@" + listPath, L"--", L"C:\\out\\x.7z" });
+        if (!parsed.ok) std::fwprintf(stderr, L"  -i@ parse error: %s\n", parsed.error.c_str());
+        Check(parsed.ok && parsed.archivePath == L"C:\\out\\x.7z" && parsed.items.size() == 2
+            && parsed.items[0] == work + L"\\a.txt" && parsed.items[1] == work + L"\\b.txt",
+            L"CLI: -i@ list file read (UTF-16LE)");
+        parsed = ParseCommandLine({ L"h", L"-scrcSHA256", L"-i@" + root + L"\\missing.lst" });
+        Check(!parsed.ok && !parsed.error.empty(), L"CLI: missing list file is an error");
+
+        // ---- hash archive: a -thash writes a .sha256 file, t -thash verifies it ----
+        const std::wstring hashFile = work + L"\\check.sha256";
+        auto expectedHash = ComputeHashes(HashRequest{ { L"SHA256" }, { work + L"\\a.txt" } }, {});
+        Check(expectedHash.ok && !expectedHash.entries.empty() && !expectedHash.entries[0].hashes.empty(), L"Hash: SHA-256 of fixture computed");
+        UpdateRequest hreq;
+        hreq.archivePath = hashFile;
+        hreq.action = UpdateAction::Add;
+        hreq.items = { work + L"\\a.txt" };
+        hreq.compress.format = L"hash";
+        auto hres = UpdateArchive(hreq, {});
+        if (!hres.ok) std::fwprintf(stderr, L"  hash archive error: %d %s\n", hres.exitCode, hres.errorMessage.c_str());
+        Check(hres.ok && PathExists(hashFile), L"Update: create SHA-256 hash file (-thash)");
+        {
+            std::vector<std::uint8_t> bytes;
+            const bool readOk = ReadBinary(hashFile, bytes);
+            const std::string text(bytes.begin(), bytes.end());
+            std::string expectedHex;
+            if (expectedHash.ok && !expectedHash.entries.empty() && !expectedHash.entries[0].hashes.empty())
+            {
+                expectedHex.assign(expectedHash.entries[0].hashes[0].hex.begin(), expectedHash.entries[0].hashes[0].hex.end());
+            }
+            if (!readOk) std::fwprintf(stderr, L"  hash file unreadable\n");
+            Check(readOk && !expectedHex.empty() && text.find(expectedHex) != std::string::npos && text.find("a.txt") != std::string::npos,
+                L"Update: hash file contains SHA-256 digest and file name");
+        }
+        {
+            ExtractRequest treq;
+            treq.archivePath = hashFile;
+            treq.testMode = true;
+            treq.archiveType = L"hash";
+            auto tres = ExtractArchive(treq, {});
+            if (!tres.ok) std::fwprintf(stderr, L"  hash test error: %d %s\n", tres.exitCode, tres.errorMessage.c_str());
+            Check(tres.ok, L"Extract: verify hash file with t -thash");
+            auto hashListing = ListArchive(hashFile, nullptr, L"hash");
+            Check(hashListing.ok && !hashListing.entries.empty(), L"List: hash file opens with archiveType hash");
+            writeText(work + L"\\a.txt", "ALPHA-mod");
+            auto bad = ExtractArchive(treq, {});
+            Check(!bad.ok, L"Extract: modified file fails hash verification");
+            writeText(work + L"\\a.txt", "alpha");
+        }
+
+        // ---- '*' output directory replacement and -spe ElimDup ----
+        {
+            const std::wstring starArc = root + L"\\star.7z";
+            UpdateRequest sreq;
+            sreq.archivePath = starArc;
+            sreq.action = UpdateAction::Add;
+            sreq.items = { work + L"\\dir" };
+            sreq.compress.format = L"7z";
+            auto sres = UpdateArchive(sreq, {});
+            Check(sres.ok && PathExists(starArc), L"Extract: star.7z fixture created");
+
+            ExtractRequest ereq;
+            ereq.archivePath = starArc;
+            ereq.outputDir = root + L"\\star\\*";
+            ereq.overwriteMode = OverwriteMode::Overwrite;
+            auto eres = ExtractArchive(ereq, {});
+            if (!eres.ok) std::fwprintf(stderr, L"  star extract error: %d %s\n", eres.exitCode, eres.errorMessage.c_str());
+            Check(eres.ok && PathExists(root + L"\\star\\star\\dir\\c.txt"), L"Extract: '*' in output dir is replaced by archive name");
+
+            const std::wstring dupArc = root + L"\\sub\\dir.7z";
+            ::CreateDirectoryW((root + L"\\sub").c_str(), nullptr);
+            UpdateRequest dreq;
+            dreq.archivePath = dupArc;
+            dreq.action = UpdateAction::Add;
+            dreq.items = { work + L"\\dir" };
+            dreq.compress.format = L"7z";
+            auto dres = UpdateArchive(dreq, {});
+            Check(dres.ok && PathExists(dupArc), L"Extract: dup.7z fixture created");
+            ExtractRequest dupReq;
+            dupReq.archivePath = dupArc;
+            dupReq.outputDir = root + L"\\sub\\dir";
+            dupReq.overwriteMode = OverwriteMode::Overwrite;
+            dupReq.eliminateDuplicateFolder = true;
+            auto dupRes = ExtractArchive(dupReq, {});
+            if (!dupRes.ok) std::fwprintf(stderr, L"  elimdup error: %d %s\n", dupRes.exitCode, dupRes.errorMessage.c_str());
+            Check(dupRes.ok && PathExists(root + L"\\sub\\dir\\c.txt") && !PathExists(root + L"\\sub\\dir\\dir\\c.txt"), L"Extract: -spe eliminates duplicate root folder");
+
+            ExtractRequest noDupReq = dupReq;
+            noDupReq.outputDir = root + L"\\sub\\keep";
+            noDupReq.eliminateDuplicateFolder = false;
+            auto noDupRes = ExtractArchive(noDupReq, {});
+            Check(noDupRes.ok && PathExists(root + L"\\sub\\keep\\dir\\c.txt"), L"Extract: without -spe the root folder is kept");
+
+            auto badType = ListArchive(starArc, nullptr, L"no_such_type");
+            Check(!badType.ok && badType.error.find(L"Unsupported") != std::wstring::npos, L"List: unknown archiveType rejected");
+            auto emptyListing = ListArchive(root + L"\\missing.7z");
+            Check(!emptyListing.ok, L"List: missing archive fails");
+        }
     }
 
     DeleteTree(root);

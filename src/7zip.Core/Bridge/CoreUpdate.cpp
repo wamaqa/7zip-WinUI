@@ -58,6 +58,10 @@ namespace SevenZip::Core
             bool canceled = false;
             std::uint64_t totalBytes = 0;
             std::uint64_t completedBytes = 0;
+            std::uint64_t totalItems = 0;
+            std::uint64_t completedItems = 0;
+            std::uint64_t processedBytes = 0;
+            std::uint64_t packedBytes = 0;
             std::uint64_t archiveSize = 0;
             std::uint32_t numVolumes = 0;
             std::uint32_t added = 0;
@@ -100,8 +104,16 @@ namespace SevenZip::Core
                 return S_OK;
             }
 
-            HRESULT SetRatioInfo(const UInt64* /*inSize*/, const UInt64* /*outSize*/) override
+            HRESULT SetRatioInfo(const UInt64* inSize, const UInt64* outSize) override
             {
+                if (inSize != nullptr)
+                {
+                    processedBytes = static_cast<std::uint64_t>(*inSize);
+                }
+                if (outSize != nullptr)
+                {
+                    packedBytes = static_cast<std::uint64_t>(*outSize);
+                }
                 return CheckCancel() ? E_ABORT : S_OK;
             }
 
@@ -110,8 +122,10 @@ namespace SevenZip::Core
                 return CheckCancel() ? E_ABORT : S_OK;
             }
 
-            HRESULT SetNumItems(const CArcToDoStat& /*stat*/) override
+            HRESULT SetNumItems(const CArcToDoStat& stat) override
             {
+                totalItems = static_cast<std::uint64_t>(stat.Get_NumDataItems_Total());
+                Report(true);
                 return S_OK;
             }
 
@@ -163,6 +177,7 @@ namespace SevenZip::Core
 
             HRESULT SetOperationResult(Int32 /*opRes*/) override
             {
+                ++completedItems;
                 return S_OK;
             }
 
@@ -295,6 +310,10 @@ namespace SevenZip::Core
                 phase = L"Scanning files";
                 totalBytes = static_cast<std::uint64_t>(st.GetTotalBytes());
                 completedBytes = 0;
+                totalItems = static_cast<std::uint64_t>(st.Get_NumDataItems());
+                completedItems = 0;
+                processedBytes = 0;
+                packedBytes = 0;
                 currentItem = Internal::ToStd(path);
                 if (CheckCancel())
                 {
@@ -330,6 +349,10 @@ namespace SevenZip::Core
                 phase = L"Scanning files";
                 currentItem.clear();
                 completeBytesReset();
+                totalItems = 0;
+                completedItems = 0;
+                processedBytes = 0;
+                packedBytes = 0;
                 Report(true);
                 return S_OK;
             }
@@ -350,6 +373,9 @@ namespace SevenZip::Core
             {
                 phase = updating ? L"Updating archive" : L"Creating archive";
                 currentItem.clear();
+                completedItems = 0;
+                processedBytes = 0;
+                packedBytes = 0;
                 Report(true);
                 return S_OK;
             }
@@ -447,6 +473,10 @@ namespace SevenZip::Core
                 progress.phase = phase;
                 progress.totalBytes = totalBytes;
                 progress.completedBytes = completedBytes;
+                progress.totalItems = totalItems;
+                progress.completedItems = completedItems;
+                progress.processedBytes = processedBytes;
+                progress.packedBytes = packedBytes;
                 progress.currentItem = currentItem;
                 try
                 {

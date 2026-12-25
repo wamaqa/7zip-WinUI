@@ -99,7 +99,9 @@ namespace SevenZip::Core
 
     // Opens an archive and returns its full item list. For multi-volume or
     // nested archives the innermost archive's items are returned.
-    ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr);
+    // archiveType forces the archive format like 7-Zip's -t switch ("7z", "zip",
+    // "*", "#", "#:e", ...). Empty = detect from the file contents/extension.
+    ArchiveListing ListArchive(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr, const std::wstring& archiveType = {});
 
     // Returns true if the file can be opened as an archive by any handler.
     bool IsArchiveFile(const std::wstring& archivePath, PasswordCallback passwordCallback = nullptr);
@@ -153,6 +155,10 @@ namespace SevenZip::Core
         std::wstring password;
         // Archive item paths (or wildcards) to process; empty = all items.
         std::vector<std::wstring> items;
+        // Forces the archive type like 7-Zip's -t switch (used by "t -thash").
+        std::wstring archiveType;
+        // 7-Zip's -spe: eliminate the duplicate root folder that matches the output folder name.
+        bool eliminateDuplicateFolder = false;
     };
 
     struct ExtractProgress
@@ -258,9 +264,13 @@ namespace SevenZip::Core
 
     struct UpdateProgress
     {
-        std::wstring phase;           // "Scanning", "Compressing", "Deleting", "Renaming"
+        std::wstring phase;           // "Scanning files", "Adding files", "Updating archive", ...
         std::uint64_t totalBytes = 0;
         std::uint64_t completedBytes = 0;
+        std::uint64_t totalItems = 0;     // 0 = unknown; from SetNumItems / scan stats
+        std::uint64_t completedItems = 0; // items processed so far
+        std::uint64_t processedBytes = 0; // uncompressed bytes processed (ratio info; 0 = unknown)
+        std::uint64_t packedBytes = 0;    // compressed output bytes (ratio info; 0 = unknown)
         std::wstring currentItem;
     };
 
@@ -443,6 +453,10 @@ namespace SevenZip::Core
         std::vector<std::uint64_t> volumeSizes;         // -v<size> switches
         std::vector<std::wstring> hashMethods;          // -scrc<methods> switches (h command)
         bool deleteAfterCompressing = false;            // -sdel
+        bool showDialog = false;                        // -ad: show the add/extract dialog before running
+        bool eliminateDuplicateFolder = false;          // -spe: eliminate duplicate root folder on extract
+        bool addExtension = false;                      // -saa: append the format extension to the archive name
+        bool noExtension = false;                       // -sae: never append the format extension
     };
 
     // Parses the argument list (excluding argv[0]) like 7zG.exe does.

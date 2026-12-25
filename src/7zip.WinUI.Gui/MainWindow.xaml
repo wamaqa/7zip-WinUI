@@ -18,23 +18,126 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="1" Padding="20,4,20,16" Spacing="10">
-            <TextBlock x:Name="ArchiveText" Text="" TextTrimming="CharacterEllipsis" />
-            <ProgressBar x:Name="ProgressBar" Minimum="0" Maximum="100" Value="0" />
-            <TextBlock x:Name="CurrentItemText" Text="" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="StatusText" Text="" TextWrapping="Wrap" />
-            <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
-                <TextBlock x:Name="MessageText" Text="" TextWrapping="Wrap" Foreground="#C04040" Visibility="Collapsed" />
-            </ScrollViewer>
-            <ScrollViewer x:Name="OutputScroll" MaxHeight="300" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <TextBlock x:Name="OutputText" Text="" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" />
-            </ScrollViewer>
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button x:Name="OpenFolderButton" Content="Open folder" Click="OnOpenFolderClick" Visibility="Collapsed" />
+        <Grid Grid.Row="1" Padding="20,4,20,16" RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" x:Name="ArchiveText" Text="" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+
+            <!-- Progress statistics -->
+            <Border
+                Grid.Row="1"
+                Padding="16,12"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <Grid ColumnSpacing="28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Spacing="6">
+                        <Grid x:Name="ElapsedRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ElapsedLabel" Text="Elapsed time" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="ElapsedValue" Text="00:00:00" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="RemainingRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="RemainingLabel" Text="Remaining time" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="RemainingValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="FilesRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="FilesLabel" Text="Files" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="FilesValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <Grid x:Name="TotalSizeRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TotalSizeLabel" Text="Total size" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="TotalSizeValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="SpeedRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="SpeedLabel" Text="Speed" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="SpeedValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="ProcessedRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ProcessedLabel" Text="Processed" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="ProcessedValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="PackedRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PackedLabel" Text="Compressed size" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="PackedValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid x:Name="RatioRow" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="RatioLabel" Text="Ratio" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" x:Name="RatioValue" Text="—" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="2" Spacing="2">
+                <TextBlock x:Name="StatusText" Text="" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CurrentItemText" Text="" TextTrimming="CharacterEllipsis" Opacity="0.7" FontSize="12" />
+            </StackPanel>
+
+            <ProgressBar Grid.Row="3" x:Name="ProgressBar" Minimum="0" Maximum="100" Value="0" />
+
+            <StackPanel Grid.Row="4" Spacing="8">
+                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="MessageText" Text="" TextWrapping="Wrap" Foreground="#C04040" Visibility="Collapsed" />
+                </ScrollViewer>
+                <ScrollViewer x:Name="OutputScroll" MaxHeight="300" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <TextBlock x:Name="OutputText" Text="" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" />
+                </ScrollViewer>
+            </StackPanel>
+
+            <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Name="OpenFolderButton" Content="Open folder" Click="OnOpenFolderClick" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" />
                 <Button x:Name="CancelButton" Content="Cancel" Click="OnCancelClick" Visibility="Visible" />
                 <Button x:Name="CloseButton" Content="Close" Click="OnCloseClick" Visibility="Collapsed" />
             </StackPanel>
-        </StackPanel>
+        </Grid>
 
         <!-- Password overlay -->
         <Grid x:Name="PasswordOverlay" Grid.RowSpan="2" Background="#A0000000" Visibility="Collapsed">
@@ -80,6 +183,72 @@
                         <Button x:Name="OverwriteNoToAllButton" Content="No to All" Tag="NoToAll" Click="OnOverwriteButtonClick" />
                         <Button x:Name="OverwriteNoButton" Content="No" Tag="No" Click="OnOverwriteButtonClick" />
                         <Button x:Name="OverwriteCancelButton" Content="Cancel" Tag="Cancel" Click="OnOverwriteButtonClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Add to archive dialog (-ad) -->
+        <Grid x:Name="AddDialogOverlay" Grid.RowSpan="2" Background="#A0000000" Visibility="Collapsed">
+            <Border
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="520"
+                Padding="24"
+                CornerRadius="8"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="AddDialogTitle" Text="Add to archive" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="AddDialogArchiveLabel" Text="Archive" Opacity="0.75" />
+                    <TextBox x:Name="AddDialogArchiveBox" PlaceholderText="Archive file name" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock x:Name="AddDialogFormatLabel" Text="Archive format" />
+                            <ComboBox x:Name="AddDialogFormatCombo" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock x:Name="AddDialogLevelLabel" Text="Compression level" />
+                            <ComboBox x:Name="AddDialogLevelCombo" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="AddDialogPasswordLabel" Text="Password (optional)" />
+                    <PasswordBox x:Name="AddDialogPasswordBox" />
+                    <TextBlock x:Name="AddDialogInfo" Text="" Opacity="0.75" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button x:Name="AddDialogOkButton" Content="OK" Click="OnAddDialogOkClick" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="AddDialogCancelButton" Content="Cancel" Click="OnAddDialogCancelClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Extract dialog (-ad for x/e) -->
+        <Grid x:Name="ExtractDialogOverlay" Grid.RowSpan="2" Background="#A0000000" Visibility="Collapsed">
+            <Border
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="520"
+                Padding="24"
+                CornerRadius="8"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="ExtractDialogTitle" Text="Extract" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="ExtractDialogArchiveText" Text="" Opacity="0.75" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ExtractDialogPathLabel" Text="Output folder" />
+                    <TextBox x:Name="ExtractDialogPathBox" PlaceholderText="Destination folder" />
+                    <TextBlock x:Name="ExtractDialogOverwriteLabel" Text="Overwrite mode" />
+                    <ComboBox x:Name="ExtractDialogOverwriteCombo" HorizontalAlignment="Stretch" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button x:Name="ExtractDialogOkButton" Content="OK" Click="OnExtractDialogOkClick" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="ExtractDialogCancelButton" Content="Cancel" Click="OnExtractDialogCancelClick" />
                     </StackPanel>
                 </StackPanel>
             </Border>
