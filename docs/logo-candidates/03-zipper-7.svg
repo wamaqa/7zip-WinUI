@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t03">
+  <title id="t03">7zip-WinUI logo 03 Zipper 7</title>
+
+  <defs>
+    <linearGradient id="c03-tape" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2192EE"/>
+      <stop offset=".5" stop-color="#1068D8"/>
+      <stop offset="1" stop-color="#0A45AA"/>
+    </linearGradient>
+    <linearGradient id="c03-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#E6EFF9"/>
+      <stop offset="1" stop-color="#A9BDD6"/>
+    </linearGradient>
+    <linearGradient id="c03-metal2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6FAFF"/>
+      <stop offset=".5" stop-color="#D3E0F0"/>
+      <stop offset="1" stop-color="#8AA3C3"/>
+    </linearGradient>
+    <filter id="c03-sh" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0B2B5C" flood-opacity=".28"/>
+    </filter>
+    <filter id="c03-psh" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#06265E" flood-opacity=".35"/>
+    </filter>
+    <mask id="c03-hole">
+      <rect x="0" y="0" width="512" height="512" fill="#fff"/>
+      <circle cx="198.8" cy="401.6" r="9.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="translate(0 -16)">
+    <g filter="url(#c03-sh)">
+      <path d="M128 128 H364 L236 340" fill="none" stroke="url(#c03-tape)" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(158.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(180.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(202.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(224.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(246.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(268.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(290.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(312.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(334.0 108.0) rotate(0.0)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(362.5 169.2) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(351.1 188.0) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(339.8 206.8) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(328.4 225.7) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(317.0 244.5) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(305.7 263.3) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(294.3 282.2) rotate(121.1)" fill="#FFFFFF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(169.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(191.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(213.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(235.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(257.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(279.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(301.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(323.0 148.0) rotate(0.0)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(334.0 139.1) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(322.6 157.9) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(311.2 176.7) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(299.8 195.6) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(288.5 214.4) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(277.1 233.2) rotate(121.1)" fill="#9AD6FF"/>
+    <rect x="-5.5" y="-18" width="11" height="36" rx="4.5" transform="translate(265.7 252.1) rotate(121.1)" fill="#9AD6FF"/>
+    </g>
+    <g filter="url(#c03-psh)" mask="url(#c03-hole)">
+      <rect x="-44" y="-21" width="88" height="42" rx="20" transform="translate(189.5 417.0) rotate(121.1)" fill="url(#c03-metal2)" stroke="#557298" stroke-opacity=".75" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(230.8 348.6) rotate(121.1)">
+      <rect x="-50" y="-42" width="100" height="84" rx="23" fill="url(#c03-metal)" stroke="#557298" stroke-opacity=".75" stroke-width="2.5"/>
+      <rect x="-30" y="-21" width="60" height="42" rx="11" fill="#8FA9C8" opacity=".7"/>
+      <rect x="-24" y="-28" width="48" height="6" rx="3" fill="#fff" opacity=".7"/>
+    </g>
+  </g>
+</svg>

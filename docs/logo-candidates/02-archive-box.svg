@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t02">
+  <title id="t02">7zip-WinUI logo 02 Archive Box</title>
+
+  <defs>
+    <linearGradient id="c02-box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#339AF3"/>
+      <stop offset=".55" stop-color="#1575DB"/>
+      <stop offset="1" stop-color="#0B55B8"/>
+    </linearGradient>
+    <linearGradient id="c02-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="c02-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="c02-metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".45" stop-color="#E4EDF7"/>
+      <stop offset="1" stop-color="#A9BCD4"/>
+    </linearGradient>
+    <linearGradient id="c02-metal2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FDFEFF"/>
+      <stop offset=".5" stop-color="#E1EAF5"/>
+      <stop offset="1" stop-color="#A3B6CF"/>
+    </linearGradient>
+    <clipPath id="c02-clip"><rect x="76" y="120" width="360" height="328" rx="52"/></clipPath>
+    <filter id="c02-sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0B2B5C" flood-opacity=".28"/>
+    </filter>
+    <filter id="c02-tsh" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#06265E" flood-opacity=".32"/>
+    </filter>
+  </defs>
+  <rect x="76" y="120" width="360" height="328" rx="52" fill="url(#c02-box)" filter="url(#c02-sh)"/>
+  <g clip-path="url(#c02-clip)">
+    <rect x="76" y="120" width="360" height="170" fill="url(#c02-gloss)"/>
+    <rect x="76" y="352" width="360" height="44" fill="#083A86" opacity=".62"/>
+    <rect x="76" y="354" width="360" height="2" fill="#fff" opacity=".22"/>
+    <rect x="88" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="112" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="136" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="160" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="184" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="208" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="232" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="256" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="280" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="304" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/><rect x="328" y="358" width="17" height="13" rx="5" fill="#EAF6FF"/>
+    <rect x="100" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="124" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="148" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="172" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="196" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="220" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="244" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="268" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="292" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="316" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/><rect x="340" y="374" width="17" height="14" rx="5" fill="#9FD8FF"/>
+  </g>
+  <rect x="79" y="123" width="354" height="322" rx="49" fill="none" stroke="url(#c02-edge)" stroke-width="3"/>
+  <path d="M190 162 H324 L260 304" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" filter="url(#c02-tsh)"/>
+  <rect x="372" y="350" width="40" height="50" rx="13" fill="url(#c02-metal)" stroke="#6F89AC" stroke-opacity=".5" stroke-width="2"/>
+  <rect x="380" y="396" width="24" height="46" rx="11" fill="url(#c02-metal2)" stroke="#6F89AC" stroke-opacity=".5" stroke-width="2"/>
+  <circle cx="392" cy="411" r="4.5" fill="#0B4DA8"/>
+</svg>

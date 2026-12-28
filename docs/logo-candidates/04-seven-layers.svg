@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t04">
+  <title id="t04">7zip-WinUI logo 04 Seven Layers</title>
+
+  <defs>
+    <filter id="c04-sh" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#0B2B5C" flood-opacity=".3"/>
+    </filter>
+    <linearGradient id="c04-seven" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1F86EA"/>
+      <stop offset="1" stop-color="#0B4DB3"/>
+    </linearGradient>
+  </defs>
+  <rect x="53" y="137" width="316" height="316" rx="72" fill="#0B3F8F" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="68" y="124" width="316" height="316" rx="72" fill="#0D4EA6" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="83" y="111" width="316" height="316" rx="72" fill="#1060BE" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="98" y="98" width="316" height="316" rx="72" fill="#1575D6" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="113" y="85" width="316" height="316" rx="72" fill="#2590EB" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="128" y="72" width="316" height="316" rx="72" fill="#55B3F6" stroke="#fff" stroke-opacity=".14" stroke-width="2"/>
+  <rect x="143" y="59" width="316" height="316" rx="72" fill="#FFFFFF" stroke="#D3E6FB" stroke-width="2" filter="url(#c04-sh)"/>
+  <path d="M226 144 H376 L292 300" fill="none" stroke="url(#c04-seven)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

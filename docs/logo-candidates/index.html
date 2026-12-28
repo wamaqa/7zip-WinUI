@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7zip-WinUI · LOGO 候选方案(10 选 1)</title>
+<style>
+  :root {
+    --bg: #eef2f8;
+    --surface: #ffffff;
+    --text: #0f1b2d;
+    --muted: #5b6b82;
+    --line: #dbe4f0;
+    --accent: #0f6cbd;
+    --accent-soft: #e6f1fc;
+    --shadow: 0 1px 2px rgba(15, 27, 45, .06), 0 12px 32px -12px rgba(15, 27, 45, .16);
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 480px at 15% -10%, #dbeafe 0%, transparent 60%),
+      radial-gradient(900px 420px at 100% 0%, #e0e7ff 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+      "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 56px 24px 8px; }
+  .hero-inner { max-width: 1360px; margin: 0 auto; }
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, "Microsoft YaHei UI", sans-serif;
+    font-size: clamp(30px, 4.2vw, 46px);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+  }
+  h1 .thin { font-weight: 300; color: var(--accent); }
+  .lede {
+    margin: 16px 0 0;
+    max-width: 820px;
+    font-size: 16px;
+    color: var(--muted);
+  }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+  }
+  .controls .seg {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 27, 45, .05);
+  }
+  .controls button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .controls button:hover { color: var(--text); }
+  .controls button.on { background: var(--accent); color: #fff; }
+  .controls .hint { font-size: 13px; color: var(--muted); margin-left: 6px; }
+
+  /* ---------- Grid ---------- */
+  .grid {
+    max-width: 1360px;
+    margin: 28px auto 0;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 24px;
+  }
+  @media (max-width: 440px) {
+    .grid { grid-template-columns: 1fr; padding: 0 14px; }
+    .hero { padding: 36px 14px 4px; }
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15, 27, 45, .06), 0 20px 44px -16px rgba(15, 27, 45, .24); }
+
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 268px;
+    background: linear-gradient(180deg, #fbfdff 0%, #edf3fa 100%);
+    border-bottom: 1px solid var(--line);
+    transition: background .2s;
+  }
+  body[data-bg="dark"] .stage { background: linear-gradient(180deg, #15203a 0%, #0a111f 100%); border-bottom-color: #1e2b46; }
+  body[data-bg="grid"] .stage {
+    background-color: #fff;
+    background-image:
+      linear-gradient(45deg, #e7edf5 25%, transparent 25%, transparent 75%, #e7edf5 75%),
+      linear-gradient(45deg, #e7edf5 25%, transparent 25%, transparent 75%, #e7edf5 75%);
+    background-size: 22px 22px;
+    background-position: 0 0, 11px 11px;
+  }
+  .stage .logo { width: 196px; height: 196px; display: block; filter: drop-shadow(0 10px 16px rgba(10, 30, 70, .12)); }
+  .stage .num {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    min-width: 38px;
+    text-align: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--accent);
+    background: rgba(15, 108, 189, .1);
+    border: 1px solid rgba(15, 108, 189, .18);
+  }
+  body[data-bg="dark"] .stage .num { color: #9fd4ff; background: rgba(96, 205, 255, .12); border-color: rgba(96, 205, 255, .25); }
+  body[data-bg="dark"] img[src*="09-mono"] { filter: invert(1) hue-rotate(180deg) brightness(1.08); }
+  body[data-bg="dark"] #c09 .sizes { background: #0f1a2d; border-radius: 12px; padding: 8px 10px 6px; }
+  body[data-bg="dark"] #c09 .sizes figcaption { color: #9fb0c8; }
+
+  .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .title-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .title-row h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .title-row .en { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: #f1f5fb;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+  .desc { margin: 0; font-size: 14px; color: #35465c; }
+
+  .meta {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .palette { display: flex; gap: 5px; }
+  .palette i {
+    width: 20px; height: 20px; border-radius: 6px;
+    background: var(--c);
+    border: 1px solid rgba(15, 27, 45, .14);
+  }
+  .sizes { display: flex; align-items: flex-end; gap: 12px; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .sizes img { display: block; }
+  .sizes figcaption { font-size: 10px; color: #8b99ad; font-variant-numeric: tabular-nums; line-height: 1; }
+
+  .notes { display: grid; gap: 6px; font-size: 13px; }
+  .notes p { margin: 0; display: flex; gap: 8px; }
+  .notes b {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 6px;
+    height: fit-content;
+    margin-top: 2px;
+  }
+  .notes .fit b { color: #0b6b3a; background: #e3f6ec; }
+  .notes .warn b { color: #8a5a00; background: #fdf1d8; }
+  .notes .star b { color: #fff; background: var(--accent); }
+  .notes span { color: #35465c; }
+
+  /* ---------- Footer ---------- */
+  .outro { max-width: 1360px; margin: 40px auto 56px; padding: 0 24px; }
+  .outro-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px 26px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px 32px;
+  }
+  .outro-box h3 { margin: 0 0 6px; font-size: 15px; }
+  .outro-box p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .outro-box code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; background: #f1f5fb; padding: 1px 5px; border-radius: 5px; color: #0f1b2d; }
+  .fineprint { margin: 18px 4px 0; font-size: 12.5px; color: #7c8aa0; }
+</style>
+</head>
+<body data-bg="light">
+
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">7zip-WinUI · Logo Exploration</p>
+    <h1>10 个 LOGO 候选方案 <span class="thin">/ 10 directions</span></h1>
+    <p class="lede">
+      为 <strong>7zip-WinUI</strong>(C++/WinRT + WinUI 3 的 7-Zip 图形界面实现)绘制的原创标识探索,
+      围绕四条线索展开:数字 <strong>7</strong>、<strong>拉链 / 归档</strong>、<strong>Fluent / Mica</strong> 的圆角与层次,以及 <strong>Windows 11</strong> 蓝色体系。
+      每个方案都是独立的 SVG 矢量文件,可按任意尺寸无损缩放。
+    </p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="预览背景">
+        <button type="button" data-bg-btn="light" class="on">浅色</button>
+        <button type="button" data-bg-btn="dark">深色</button>
+        <button type="button" data-bg-btn="grid">透明棋盘</button>
+      </div>
+      <span class="hint">切换预览背景,检查各方案在浅色 / 深色下的辨识度</span>
+    </div>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<section class="outro">
+  <div class="outro-box">
+    <div>
+      <h3>三条主线</h3>
+      <p><strong>原生稳健</strong>:01 流畅蓝方 · 05 云母玻璃 · 06 七之立方 —— 最像 Windows 11 原生应用。<br>
+         <strong>记忆点</strong>:03 拉链七 · 10 拉链徽章 —— 独特性最强,适合做品牌符号。<br>
+         <strong>功能叙事</strong>:02 归档盒 · 07 口袋文件夹 · 08 应用窗口 —— 一眼看出"压缩 / 文件管理器 / GUI 应用"。<br>
+         <strong>辅助字标</strong>:09 极简 7z —— 适合 README、文档与深色/单色场景。</p>
+    </div>
+    <div>
+      <h3>下一步</h3>
+      <p>选定 1 个主方案(可搭配 09 作为字标)后,可按 MSIX 规范导出 <code>Square44x44Logo</code>、<code>Square150x150Logo</code>、<code>StoreLogo</code>、<code>Wide310x150Logo</code>、<code>7zip.ico</code>(16–256px),并补齐深色 / 单色变体与中英文横版字标。</p>
+    </div>
+    <div>
+      <h3>说明</h3>
+      <p>全部方案均为原创几何绘制,矢量、无外部字体依赖,不复制 7-Zip 官方标志。"7-Zip" 名称及官方标识归 Igor Pavlov 所有;正式发布前建议确认商标使用范围。</p>
+    </div>
+  </div>
+  <p class="fineprint">文件位置:docs/logo-candidates/ · 01–10 为独立 SVG,index.html 为本预览页。</p>
+</section>
+
+<script>
+  const CANDIDATES = [
+    {
+      file: "01-fluent-tile.svg", name: "流畅蓝方", en: "Fluent Tile",
+      chips: ["Fluent", "稳健", "应用磁贴"],
+      desc: "经典 WinUI 应用磁贴:大圆角方形、WinUI 蓝渐变与顶部高光,白色几何「7」与浅蓝色「z」错落排布。最贴近 Windows 11 原生应用的视觉习惯,一眼可读。",
+      palette: ["#3FA9FF", "#1479E0", "#0A4AAF", "#BDE4FF", "#FFFFFF"],
+      fit: "应用图标、商店列表、任务栏",
+      warn: "辨识度主要来自蓝底 + 7z 字形,需与系统里其他蓝底应用拉开差异。",
+      star: "最稳妥的「原生应用」路线"
+    },
+    {
+      file: "02-archive-box.svg", name: "归档盒", en: "Archive Box",
+      chips: ["归档盒", "拉链", "具象"],
+      desc: "一只带拉链的归档盒:上半部是白色「7」,下半部拉链横贯、银色滑块垂在右侧。把「压缩包」和「拉链」两个最直白的意象装进同一个图标。",
+      palette: ["#339AF3", "#1575DB", "#0B55B8", "#083A86", "#EAF6FF"],
+      fit: "小尺寸图标、右键菜单、文件关联",
+      warn: "元素较多,16px 下拉链会糊成条纹,建议为小尺寸做去掉齿牙的简化变体。",
+      star: "最直白地表达「压缩归档」"
+    },
+    {
+      file: "03-zipper-7.svg", name: "拉链七", en: "Zipper 7",
+      chips: ["字形", "拉链", "透明底"],
+      desc: "把「7」本身画成一条拉链:蓝色渐变的粗笔画是拉链带,白色与浅蓝齿牙交错咬合,末端是金属滑块和垂下的拉片。无底板,可直接放在任意背景上。",
+      palette: ["#35B4F7", "#1377E2", "#0B48AE", "#E4EDF7", "#A5B8D1"],
+      fit: "启动画面、关于对话框、安装器横幅",
+      warn: "记忆点最强;16–24px 时拉片与齿牙细节会丢失,只剩粗体 7。",
+      star: "记忆点最强的字形方案"
+    },
+    {
+      file: "04-seven-layers.svg", name: "七层叠卡", en: "Seven Layers",
+      chips: ["7 层", "层次", "轻量"],
+      desc: "7 张圆角卡片由深到浅错位叠放,呼应 7-Zip 的固实分层压缩;最上层白卡印着蓝色「7」。「数字 7」与「七层」双关,也带出 Fluent 的景深与层次感。",
+      palette: ["#0B3F8F", "#0D4EA6", "#1575D6", "#55B3F6", "#FFFFFF"],
+      fit: "应用图标、文档插图",
+      warn: "视觉重心略偏右上;最底层的深蓝在深色背景上对比偏弱,可加描边或整体提亮。",
+      star: "概念最巧妙的「数字 7」双关"
+    },
+    {
+      file: "05-mica-glass-7.svg", name: "云母玻璃 7", en: "Mica Glass 7",
+      chips: ["Mica", "玻璃拟态", "深色"],
+      desc: "深色云母底板上铺开青、蓝、紫三团高斯模糊色块,白色磨砂玻璃质感的「7」悬浮其上,顶部横画开出 5 道拉链齿槽。最贴近 WinUI 3 的 Mica / Acrylic 材质语言。",
+      palette: ["#0B1220", "#16294A", "#27B4FF", "#7A5CFF", "#1FD3E8"],
+      fit: "深色模式、启动画面、商店宣传图",
+      warn: "依赖模糊与渐变,浅色环境下整体偏暗,建议再配一个浅色版。",
+      star: "质感最佳、最「WinUI 3」"
+    },
+    {
+      file: "06-isometric-cube.svg", name: "七之立方", en: "Isometric Cube",
+      chips: ["等距立方", "归档块", "立体"],
+      desc: "等距视角的圆角立方体,三个面分别是浅蓝、天蓝、深蓝;白色「7」压在正面并带柔和投影,像一枚盖在压缩块上的印章。稳固、有体积感。",
+      palette: ["#8FD3FF", "#2E90EE", "#1265C8", "#0F5AB8", "#0A3F8F"],
+      fit: "应用图标、徽章、关于页",
+      warn: "小尺寸下立方体趋近六边形,「7」仍可辨认;浅蓝顶面在白色背景上略浅。",
+      star: "体积感与稳固感最强"
+    },
+    {
+      file: "07-pocket-folder.svg", name: "口袋文件夹", en: "Pocket Folder",
+      chips: ["文件夹", "纸层", "亲和"],
+      desc: "蓝色圆角口袋文件夹里探出三层白色纸张,正面是白色「7」,右上角挂着一只小拉链头。更像资源管理器里的文件整理工具,亲和易懂。",
+      palette: ["#3EA8FA", "#1576DD", "#0B58BC", "#E2F1FF", "#FFFFFF"],
+      fit: "文件管理器(7zFM)、安装器",
+      warn: "会与系统「文件夹」图标产生联想竞争,需要靠蓝色和 7 建立区分。",
+      star: "最亲和、最像「文件管理器」"
+    },
+    {
+      file: "08-app-window.svg", name: "应用窗口", en: "App Window",
+      chips: ["窗口", "标题栏拉链", "应用感"],
+      desc: "一扇圆角 WinUI 窗口:蓝色标题栏下沿是一排拉链齿牙,银色滑块垂在右侧,浅色内容区中央是蓝色「7」。直接点明「这是运行在 Windows 上的 7-Zip 图形界面」。",
+      palette: ["#3399F2", "#0F62C8", "#1F86EA", "#0B4DB3", "#E1EEFD"],
+      fit: "应用图标、商店截图角标",
+      warn: "缩小到 24px 以下时标题栏与齿牙会合并为一条深色横带。",
+      star: "叙事最完整的「WinUI 应用」方案"
+    },
+    {
+      file: "09-mono-7z.svg", name: "极简 7z", en: "Mono 7z",
+      chips: ["单线", "字标", "开发者"],
+      desc: "等宽圆头单线写成的「7z」:墨色「7」搭配品牌蓝「z」,横画上嵌四道天蓝短刻度作为拉链的抽象暗示。无底板、无渐变,单色即可反白复用。",
+      palette: ["#0F172A", "#0F6CBD", "#38A8F5"],
+      fit: "README、文档、CLI 图标、GitHub 头像",
+      warn: "最克制,也最不像独立「图标」,更适合作为字标或与其余方案组合。切换「深色」可查看反白示意。",
+      star: "最克制,适合做辅助字标"
+    },
+    {
+      file: "10-zipper-seal.svg", name: "拉链徽章", en: "Zipper Seal",
+      chips: ["圆形徽章", "齿环", "印章"],
+      desc: "蓝色渐变圆徽,外圈是一周 36 颗白色齿牙组成的「拉链环」,中心深色衬底上放白色「7」。圆形在 Windows 图标家族里少见,印章感强,适合做品质背书符号。",
+      palette: ["#38A2F6", "#1470D8", "#0A48A8", "#0A45A3", "#FFFFFF"],
+      fit: "关于对话框、安装包、社交头像",
+      warn: "圆周齿牙在 32px 以下会融合成虚线环,16px 时基本只剩圆环 + 7。",
+      star: "轮廓最特别(圆形)"
+    }
+  ];
+
+  const grid = document.getElementById("grid");
+  grid.innerHTML = CANDIDATES.map((c, i) => {
+    const num = String(i + 1).padStart(2, "0");
+    const sizes = [64, 48, 32, 16].map(s =>
+      `<figure><img src="${c.file}" width="${s}" height="${s}" alt="${c.name} ${s}px"><figcaption>${s}</figcaption></figure>`
+    ).join("");
+    const swatches = c.palette.map(hex => `<i style="--c:${hex}" title="${hex}"></i>`).join("");
+    return `
+    <article class="card" id="c${num}">
+      <div class="stage">
+        <span class="num">${num}</span>
+        <img class="logo" src="${c.file}" width="196" height="196" alt="方案 ${num} ${c.name} ${c.en}">
+      </div>
+      <div class="body">
+        <div class="title-row">
+          <h2>${c.name}</h2>
+          <span class="en">${c.en}</span>
+        </div>
+        <div class="chips">${c.chips.map(t => `<span class="chip">${t}</span>`).join("")}</div>
+        <p class="desc">${c.desc}</p>
+        <div class="notes">
+          <p class="star"><b>点评</b><span>${c.star}</span></p>
+          <p class="fit"><b>适合</b><span>${c.fit}</span></p>
+          <p class="warn"><b>留意</b><span>${c.warn}</span></p>
+        </div>
+        <div class="meta">
+          <div class="palette" aria-label="主色板">${swatches}</div>
+          <div class="sizes" aria-label="小尺寸预览">${sizes}</div>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+
+  document.querySelectorAll("[data-bg-btn]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.body.dataset.bg = btn.dataset.bgBtn;
+      document.querySelectorAll("[data-bg-btn]").forEach(b => b.classList.toggle("on", b === btn));
+    });
+  });
+</script>
+</body>
+</html>

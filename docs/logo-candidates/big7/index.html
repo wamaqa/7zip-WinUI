@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7zip-WinUI · LOGO 候选方案 B 系列(W7z · 已选定 03 拉链 W7z)</title>
+<style>
+  :root {
+    --bg: #eef2f8;
+    --surface: #ffffff;
+    --text: #0f1b2d;
+    --muted: #5b6b82;
+    --line: #dbe4f0;
+    --accent: #0f6cbd;
+    --accent-soft: #e6f1fc;
+    --shadow: 0 1px 2px rgba(15, 27, 45, .06), 0 12px 32px -12px rgba(15, 27, 45, .16);
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 480px at 15% -10%, #dbeafe 0%, transparent 60%),
+      radial-gradient(900px 420px at 100% 0%, #e0e7ff 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+      "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .hero { padding: 56px 24px 8px; }
+  .hero-inner { max-width: 1360px; margin: 0 auto; }
+  .eyebrow {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, "Microsoft YaHei UI", sans-serif;
+    font-size: clamp(30px, 4.2vw, 46px);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+  }
+  h1 .thin { font-weight: 300; color: var(--accent); }
+  .lede { margin: 16px 0 0; max-width: 860px; font-size: 16px; color: var(--muted); }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .spec {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .spec .pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--muted);
+    box-shadow: 0 1px 2px rgba(15, 27, 45, .05);
+  }
+  .spec .pill b { color: var(--text); font-weight: 700; font-size: 15px; }
+  .spec .pill .big { color: var(--accent); font-size: 18px; font-weight: 700; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 22px; }
+  .controls .seg {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(15, 27, 45, .05);
+  }
+  .controls button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .controls button:hover { color: var(--text); }
+  .controls button.on { background: var(--accent); color: #fff; }
+  .controls .hint { font-size: 13px; color: var(--muted); margin-left: 6px; }
+
+  .grid {
+    max-width: 1360px;
+    margin: 28px auto 0;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 24px;
+  }
+  @media (max-width: 440px) {
+    .grid { grid-template-columns: 1fr; padding: 0 14px; }
+    .hero { padding: 36px 14px 4px; }
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15, 27, 45, .06), 0 20px 44px -16px rgba(15, 27, 45, .24); }
+  .card.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 4px rgba(15, 108, 189, .12), var(--shadow); }
+  .stage .sel-tag {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    color: #fff;
+    background: var(--accent);
+  }
+
+  .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 268px;
+    background: linear-gradient(180deg, #fbfdff 0%, #edf3fa 100%);
+    border-bottom: 1px solid var(--line);
+    transition: background .2s;
+  }
+  body[data-bg="dark"] .stage { background: linear-gradient(180deg, #15203a 0%, #0a111f 100%); border-bottom-color: #1e2b46; }
+  body[data-bg="grid"] .stage {
+    background-color: #fff;
+    background-image:
+      linear-gradient(45deg, #e7edf5 25%, transparent 25%, transparent 75%, #e7edf5 75%),
+      linear-gradient(45deg, #e7edf5 25%, transparent 25%, transparent 75%, #e7edf5 75%);
+    background-size: 22px 22px;
+    background-position: 0 0, 11px 11px;
+  }
+  .stage .logo { width: 196px; height: 196px; display: block; filter: drop-shadow(0 10px 16px rgba(10, 30, 70, .12)); }
+  .stage .num {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    min-width: 38px;
+    text-align: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--accent);
+    background: rgba(15, 108, 189, .1);
+    border: 1px solid rgba(15, 108, 189, .18);
+  }
+  body[data-bg="dark"] .stage .num { color: #9fd4ff; background: rgba(96, 205, 255, .12); border-color: rgba(96, 205, 255, .25); }
+  body[data-bg="dark"] img[src*="04-mono"] { filter: invert(1) hue-rotate(180deg) brightness(1.08); }
+  body[data-bg="dark"] #c04 .sizes { background: #0f1a2d; border-radius: 12px; padding: 8px 10px 6px; }
+  body[data-bg="dark"] #c04 .sizes figcaption { color: #9fb0c8; }
+
+  .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .title-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .title-row h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .title-row .en { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: #f1f5fb;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+  .desc { margin: 0; font-size: 14px; color: #35465c; }
+
+  .meta {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .palette { display: flex; gap: 5px; }
+  .palette i {
+    width: 20px; height: 20px; border-radius: 6px;
+    background: var(--c);
+    border: 1px solid rgba(15, 27, 45, .14);
+  }
+  .sizes { display: flex; align-items: flex-end; gap: 12px; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .sizes img { display: block; }
+  .sizes figcaption { font-size: 10px; color: #8b99ad; font-variant-numeric: tabular-nums; line-height: 1; }
+
+  .notes { display: grid; gap: 6px; font-size: 13px; }
+  .notes p { margin: 0; display: flex; gap: 8px; }
+  .notes b {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 6px;
+    height: fit-content;
+    margin-top: 2px;
+  }
+  .notes .fit b { color: #0b6b3a; background: #e3f6ec; }
+  .notes .warn b { color: #8a5a00; background: #fdf1d8; }
+  .notes .star b { color: #fff; background: var(--accent); }
+  .notes span { color: #35465c; }
+
+  .outro { max-width: 1360px; margin: 40px auto 56px; padding: 0 24px; }
+  .outro-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px 26px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px 32px;
+  }
+  .outro-box h3 { margin: 0 0 6px; font-size: 15px; }
+  .outro-box p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .outro-box code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; background: #f1f5fb; padding: 1px 5px; border-radius: 5px; color: #0f1b2d; }
+  .outro-box a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .outro-box a:hover { text-decoration: underline; }
+  .fineprint { margin: 18px 4px 0; font-size: 12.5px; color: #7c8aa0; }
+</style>
+</head>
+<body data-bg="light">
+
+<header class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">7zip-WinUI · Logo Set B · W7z · 主方案:03 拉链 W7z(W → 7 → z 三独立节点)</p>
+    <h1>10 个 LOGO 候选方案 <span class="thin">/ B 系列:W7z</span></h1>
+    <p class="lede">
+      按「<strong>W7z</strong>」重绘的 10 个原创方案,<strong>已选定 03 拉链 W7z 为主方案</strong>,顺序 <strong>W → 7 → z</strong>:
+      <strong>7</strong>(7-Zip)为主位,外廓高 304、笔画 72;<strong>z</strong> 保持原尺寸不变(外廓 108×110、笔画 34,与 A 系列 01 的 z 完全一致),落在 7 斜画右下方。
+      通用母版(01、02、04–10)中 <strong>W</strong>(WinUI)在 7 左侧:外廓高 280、笔画 62、外廓宽 396,四条斜腿 24.25°;
+      <strong>仅 03 拉链 W7z 使用 03 专属 W</strong>(收小收窄一档:外廓高 268、笔画 58、外廓宽 363、斜腿 23.11°),
+      并把 <strong>W、7、z 输出为三个独立的顶层 SVG 节点</strong>(<code>#glyph-w</code> → <code>#glyph-7</code> → <code>#glyph-z</code>),7 节点内含拉链带、齿牙、滑块与拉片,便于单独做动效或改色。
+    </p>
+    <div class="spec">
+      <span class="pill"><span class="big">7</span><b>高 304 · 笔画 72</b>主位</span>
+      <span class="pill"><span class="big">W</span><b>高 280 · 笔画 62</b>通用母版(01·02·04–10)· 宽 396 · 斜度 24.25°</span>
+      <span class="pill"><b>03 专属 W</b><b>高 268 · 笔画 58</b>宽 363 · 斜度 23.11° · 三独立节点</span>
+      <span class="pill"><b>z</b><b>外廓高 108</b>笔画 34 · 与 A 系列 01 的 z 同尺寸</span>
+      <span class="pill"><b>比例</b>W : 7 : z ≈ 0.92 : 1 : 0.36(03 为 0.88 : 1 : 0.36)</span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="预览背景">
+        <button type="button" data-bg-btn="light" class="on">浅色</button>
+        <button type="button" data-bg-btn="dark">深色</button>
+        <button type="button" data-bg-btn="grid">透明棋盘</button>
+      </div>
+      <span class="hint">切换预览背景,检查各方案在浅色 / 深色下的辨识度</span>
+    </div>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<section class="outro">
+  <div class="outro-box">
+    <div>
+      <h3>字阶规范</h3>
+      <p>字样单位:7 外廓高 304、笔画 72(顶线 104、基线 408),斜画 25.36°,外廓宽 270;z 与 A 系列 01 的 z 完全相同(外廓 110×108、笔画 34),位于 7 斜画右下、底边对齐;通用母版中 W 右缘与 7 左缘间距 26。<br>
+        <strong>通用母版(01、02、04–10,画布 ×0.6055)</strong>:W 外廓高 280、笔画 62、顶线 128、外廓宽 396,四条斜腿 24.25°,中峰比 W 顶线低 65;画布像素 7 笔画 43.6、W 笔画 37.5、z 笔画 20.6,内容区 x 32–480、y 164.0–348.0。<br>
+        <strong>03 专属(画布 ×0.634,整体上移 10 光学居中)</strong>:W 外廓高 268、笔画 58、顶线 140、外廓宽 363,四条斜腿 23.11°、中峰比 W 顶线低 63,W 右缘与 7 左缘间距 26;7 与 z 字样单位不变;画布像素 7 笔画 45.6、W 笔画 36.8、z 笔画 21.6,内容区 x 32–480、y 149.6–342.4。<br>
+        <strong>03 的节点结构(三个独立顶层节点,文档顺序 W → 7 → z)</strong>:<code>#glyph-w</code>(1 个 path)、<code>#glyph-7</code>(拉链带 path + <code>#glyph-7-teeth</code> 齿牙 + <code>#glyph-7-slider</code> 滑块 + <code>#glyph-7-pull-tab</code> 拉片)、<code>#glyph-z</code>(1 个 path);各节点带 <code>data-glyph</code> 属性。</p>
+    </div>
+    <div>
+      <h3>三条主线</h3>
+      <p><strong>原生稳健</strong>:01 流畅蓝方 · 02 渐变字标 · 05 云母玻璃 · 08 七之立方 —— 最像 Windows 11 原生应用。<br>
+         <strong>记忆点</strong>:03 拉链 W7z · 10 拉链徽章 · 04 极简墨线 —— 独特性强,适合做品牌符号。<br>
+         <strong>功能叙事</strong>:06 归档盒 · 07 七层叠卡 · 09 应用窗口 —— 一眼看出「压缩 / 分层 / GUI 应用」。</p>
+    </div>
+    <div>
+      <h3>下一步</h3>
+      <p>主方案已选定 <strong>03 拉链 W7z</strong>。下一步可按 MSIX 规范导出 <code>Square44x44Logo</code>、<code>Square150x150Logo</code>、<code>StoreLogo</code>、<code>Wide310x150Logo</code>、<code>7zip.ico</code>(16–256px),并补齐深色 / 单色变体与小尺寸简化版(32px 以下可只保留 W7)。也可返回 <a href="../index.html">A 系列(初版 10 案)</a> 对比。</p>
+    </div>
+    <div>
+      <h3>说明</h3>
+      <p>全部方案均为原创几何绘制,矢量、无外部字体依赖,不复制 7-Zip 官方标志。「7-Zip」名称及官方标识归 Igor Pavlov 所有;正式发布前建议确认商标使用范围。</p>
+    </div>
+  </div>
+  <p class="fineprint">文件位置:docs/logo-candidates/big7/ · 01–10 为独立 SVG,index.html 为本预览页,preview.png 为总览图。</p>
+</section>
+
+<script>
+  const CANDIDATES = [
+    {
+      file: "01-fluent-tile.svg", name: "流畅蓝方", en: "Fluent Tile · W7z",
+      chips: ["Fluent", "应用磁贴", "稳妥"],
+      desc: "延续 WinUI 应用磁贴:蓝渐变圆角方底上,白色「W7」同高同笔画并排,浅蓝「z」缩小落在 7 的斜画右下角,层级分明。",
+      palette: ["#3FA9FF", "#1479E0", "#0A4AAF", "#FFFFFF", "#BDE4FF"],
+      fit: "应用图标、商店列表、任务栏",
+      warn: "16px 以下 z 只剩一个小色块,小尺寸可只保留 W7。",
+      star: "最稳妥的「原生应用」路线"
+    },
+    {
+      file: "02-gradient-w7z.svg", name: "渐变字标", en: "Gradient W7z",
+      chips: ["透明底", "巨号 W7", "双色 z"],
+      desc: "无底板的品牌字标:W 与 7 共用一道蓝渐变,带高光与柔和投影,右下角是深蓝「z」。字标感最强,适合放在横幅或头图上。",
+      palette: ["#33A6F8", "#1475DE", "#0B4DB3", "#0F6CBD"],
+      fit: "启动画面、关于对话框、README 头图",
+      warn: "透明底在纯白背景上靠投影区分边界;16px 以下 z 不可辨。",
+      star: "字标感最强"
+    },
+    {
+      file: "03-zipper-w7z.svg", name: "拉链 W7z", en: "Zipper W7z", selected: true,
+      chips: ["字形", "拉链", "三独立节点"],
+      desc: "「7」本身是一条拉链:蓝色拉链带、白 / 浅蓝齿牙咬合、金属滑块与拉片;W 在 7 前并收小收窄一档(高 268 / 笔画 58 / 宽 363),z 落在右下。整枚标注拆成三个独立 SVG 节点 #glyph-w、#glyph-7、#glyph-z,可按字单独动效或改色。",
+      palette: ["#2192EE", "#1068D8", "#0A45AA", "#0F6CD8", "#E6EFF9"],
+      fit: "启动画面、关于对话框、安装器横幅",
+      warn: "16–24px 时齿牙与拉片细节丢失,只剩粗体 W7 与小色块 z。",
+      star: "已选定为主方案 · 记忆点最强的字形方案"
+    },
+    {
+      file: "04-mono-w7z.svg", name: "极简墨线", en: "Mono W7z",
+      chips: ["单线", "墨色", "开发者"],
+      desc: "等宽圆头单线:墨色「W7」并排,品牌蓝「z」收尾,7 的横画嵌 4 道天蓝刻度。无底板、无渐变,单色即可反白。",
+      palette: ["#0F172A", "#0F6CBD", "#38A8F5"],
+      fit: "README、文档、CLI 图标、GitHub 头像",
+      warn: "32px 以下建议只用 W7 部分;非常适合作为辅助字标。切换「深色」可查看反白示意。",
+      star: "最克制的字标方案"
+    },
+    {
+      file: "05-mica-glass.svg", name: "云母玻璃", en: "Mica Glass · W7z",
+      chips: ["Mica", "玻璃拟态", "深色"],
+      desc: "深色云母底 + 青 / 蓝 / 紫模糊色块,白色磨砂玻璃「W7」占主位,7 的横画开 4 道拉链齿槽,右下角是浅蓝「z」。",
+      palette: ["#0B1220", "#16294A", "#27B4FF", "#7A5CFF", "#1FD3E8"],
+      fit: "深色模式、启动画面、商店宣传图",
+      warn: "整体偏暗,浅色场景建议再配一个浅色版。",
+      star: "质感最佳、最「WinUI 3」"
+    },
+    {
+      file: "06-archive-box.svg", name: "归档盒", en: "Archive Box · W7z",
+      chips: ["归档盒", "拉链", "具象"],
+      desc: "蓝色归档盒里放进「W7z」主标识,下方拉链横贯、银色滑块垂在右侧。压缩归档的意象 + 清晰的 W7 等号字阶。",
+      palette: ["#339AF3", "#1575DB", "#0B55B8", "#083A86", "#EAF6FF"],
+      fit: "小尺寸图标、右键菜单、文件关联",
+      warn: "16px 下拉链会糊成条纹,建议为小尺寸做去掉齿牙的简化变体。",
+      star: "最直白地表达「压缩归档」"
+    },
+    {
+      file: "07-seven-layers.svg", name: "七层叠卡", en: "Seven Layers · W7z",
+      chips: ["7 层", "层次", "轻量"],
+      desc: "7 张圆角卡片由深到浅错位叠放,顶层白卡上印蓝色「W7z」字标,数字 7 与「七层」双关,带出 Fluent 的景深。",
+      palette: ["#0B3F8F", "#0D4EA6", "#1575D6", "#55B3F6", "#FFFFFF"],
+      fit: "应用图标、文档插图",
+      warn: "深蓝底层在深色背景上对比偏弱;24px 以下 z 会看不清。",
+      star: "概念最巧妙的「数字 7」双关"
+    },
+    {
+      file: "08-isometric-cube.svg", name: "七之立方", en: "Isometric Cube · W7z",
+      chips: ["等距立方", "归档块", "立体"],
+      desc: "等距圆角立方体三面分色,白色「W7z」压在正面并带柔和投影,像盖在压缩块上的印章。",
+      palette: ["#8FD3FF", "#2E90EE", "#1265C8", "#0F5AB8", "#0A3F8F"],
+      fit: "应用图标、徽章、关于页",
+      warn: "24px 以下 z 基本消失,只剩 W7 与六边形轮廓。",
+      star: "体积感与稳固感最强"
+    },
+    {
+      file: "09-app-window.svg", name: "应用窗口", en: "App Window · W7z",
+      chips: ["窗口", "标题栏拉链", "应用感"],
+      desc: "圆角 WinUI 窗口:蓝色标题栏下沿是一排拉链齿牙,银色滑块垂在右侧;浅色内容区是蓝色「W7z」。",
+      palette: ["#3399F2", "#0F62C8", "#1F86EA", "#0B4DB3", "#E1EEFD"],
+      fit: "应用图标、商店截图角标",
+      warn: "24px 以下标题栏与齿牙合并为深色横带,z 不可辨。",
+      star: "叙事最完整的「WinUI 应用」方案"
+    },
+    {
+      file: "10-zipper-seal.svg", name: "拉链徽章", en: "Zipper Seal · W7z",
+      chips: ["圆形徽章", "齿环", "印章"],
+      desc: "蓝色渐变圆徽,外圈 36 颗白色齿牙组成「拉链环」,中心是白色「W7z」,像一枚品质印章。",
+      palette: ["#38A2F6", "#1470D8", "#0A48A8", "#0A45A3", "#FFFFFF"],
+      fit: "关于对话框、安装包、社交头像",
+      warn: "24px 以下齿环融合为虚线环,z 会糊掉。",
+      star: "轮廓最特别(圆形)"
+    }
+  ];
+
+  const grid = document.getElementById("grid");
+  grid.innerHTML = CANDIDATES.map((c, i) => {
+    const num = String(i + 1).padStart(2, "0");
+    const sizes = [64, 48, 32, 16].map(s =>
+      `<figure><img src="${c.file}" width="${s}" height="${s}" alt="${c.name} ${s}px"><figcaption>${s}</figcaption></figure>`
+    ).join("");
+    const swatches = c.palette.map(hex => `<i style="--c:${hex}" title="${hex}"></i>`).join("");
+    return `
+    <article class="card${c.selected ? " selected" : ""}" id="c${num}">
+      <div class="stage">
+        <span class="num">${num}</span>
+        ${c.selected ? '<span class="sel-tag">主方案 · 已选定</span>' : ""}
+        <img class="logo" src="${c.file}" width="196" height="196" alt="方案 ${num} ${c.name} ${c.en}">
+      </div>
+      <div class="body">
+        <div class="title-row">
+          <h2>${c.name}</h2>
+          <span class="en">${c.en}</span>
+        </div>
+        <div class="chips">${c.chips.map(t => `<span class="chip">${t}</span>`).join("")}</div>
+        <p class="desc">${c.desc}</p>
+        <div class="notes">
+          <p class="star"><b>点评</b><span>${c.star}</span></p>
+          <p class="fit"><b>适合</b><span>${c.fit}</span></p>
+          <p class="warn"><b>留意</b><span>${c.warn}</span></p>
+        </div>
+        <div class="meta">
+          <div class="palette" aria-label="主色板">${swatches}</div>
+          <div class="sizes" aria-label="小尺寸预览">${sizes}</div>
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+
+  document.querySelectorAll("[data-bg-btn]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.body.dataset.bg = btn.dataset.bgBtn;
+      document.querySelectorAll("[data-bg-btn]").forEach(b => b.classList.toggle("on", b === btn));
+    });
+  });
+</script>
+</body>
+</html>

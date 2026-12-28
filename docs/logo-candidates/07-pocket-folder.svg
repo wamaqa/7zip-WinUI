@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t07">
+  <title id="t07">7zip-WinUI logo 07 Pocket Folder</title>
+
+  <defs>
+    <linearGradient id="c07-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3EA8FA"/>
+      <stop offset=".55" stop-color="#1576DD"/>
+      <stop offset="1" stop-color="#0B58BC"/>
+    </linearGradient>
+    <linearGradient id="c07-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".05"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="c07-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="c07-metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".45" stop-color="#E4EDF7"/>
+      <stop offset="1" stop-color="#A5B8D1"/>
+    </linearGradient>
+    <linearGradient id="c07-metal2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBFDFF"/>
+      <stop offset=".55" stop-color="#DDE8F4"/>
+      <stop offset="1" stop-color="#94AAC6"/>
+    </linearGradient>
+    <filter id="c07-sh" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0B2B5C" flood-opacity=".26"/>
+    </filter>
+    <filter id="c07-tsh" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#06265E" flood-opacity=".3"/>
+    </filter>
+  </defs>
+  <rect x="188" y="92" width="240" height="120" rx="22" fill="#BFDDFF"/>
+  <rect x="206" y="108" width="208" height="110" rx="20" fill="#E2F1FF"/>
+  <rect x="224" y="124" width="176" height="100" rx="18" fill="#FFFFFF"/>
+  <rect x="56" y="164" width="400" height="272" rx="48" fill="url(#c07-panel)" filter="url(#c07-sh)"/>
+  <rect x="56" y="164" width="400" height="272" rx="48" fill="url(#c07-gloss)"/>
+  <rect x="59" y="167" width="394" height="266" rx="45" fill="none" stroke="url(#c07-edge)" stroke-width="3"/>
+  <path d="M172 224 H340 L260 384" fill="none" stroke="#fff" stroke-width="60" stroke-linecap="round" stroke-linejoin="round" filter="url(#c07-tsh)"/>
+  <rect x="376" y="178" width="34" height="54" rx="11" fill="url(#c07-metal)" stroke="#6F89AC" stroke-opacity=".55" stroke-width="2"/>
+  <rect x="383" y="220" width="20" height="54" rx="9" fill="url(#c07-metal2)" stroke="#6F89AC" stroke-opacity=".55" stroke-width="2"/>
+  <circle cx="393" cy="235" r="4.5" fill="#0E64CC"/>
+</svg>

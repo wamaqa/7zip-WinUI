@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t05">
+  <title id="t05">7zip-WinUI logo 05 Mica Glass 7</title>
+
+  <defs>
+    <clipPath id="c05-clip"><rect x="24" y="24" width="464" height="464" rx="108"/></clipPath>
+    <linearGradient id="c05-base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#16294A"/>
+    </linearGradient>
+    <filter id="c05-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="58"/>
+    </filter>
+    <filter id="c05-soft" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#020814" flood-opacity=".45"/>
+    </filter>
+    <linearGradient id="c05-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C7E8FF"/>
+    </linearGradient>
+    <linearGradient id="c05-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="c05-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".5" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".32"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#c05-clip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#c05-base)"/>
+    <g filter="url(#c05-blur)">
+      <circle cx="372" cy="130" r="128" fill="#27B4FF" opacity=".9"/>
+      <circle cx="140" cy="150" r="104" fill="#7A5CFF" opacity=".8"/>
+      <circle cx="132" cy="392" r="132" fill="#0F7BE6" opacity=".9"/>
+      <circle cx="396" cy="404" r="108" fill="#1FD3E8" opacity=".75"/>
+    </g>
+    <rect x="24" y="24" width="464" height="464" fill="#fff" opacity=".06"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#c05-shade)"/>
+  </g>
+  <rect x="28" y="28" width="456" height="456" rx="104" fill="none" stroke="url(#c05-edge)" stroke-width="3"/>
+  <g filter="url(#c05-soft)">
+    <path d="M150 146 H356 L246 366" fill="none" stroke="url(#c05-glass)" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <rect x="186" y="128" width="12" height="36" rx="6" fill="#0B1B33" opacity=".62"/><rect x="220" y="128" width="12" height="36" rx="6" fill="#0B1B33" opacity=".62"/><rect x="254" y="128" width="12" height="36" rx="6" fill="#0B1B33" opacity=".62"/><rect x="288" y="128" width="12" height="36" rx="6" fill="#0B1B33" opacity=".62"/><rect x="322" y="128" width="12" height="36" rx="6" fill="#0B1B33" opacity=".62"/>
+</svg>

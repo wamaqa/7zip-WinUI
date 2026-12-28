@@ -65,11 +65,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Logo assets exported from B03 Zipper W7z: base names + scale/targetsize variants
+         (see docs/logo-candidates/big7/export_msix_icons.py). -->
     <Content Include="Assets\7zip.ico" />
-    <Content Include="Assets\Square150x150Logo.png" />
-    <Content Include="Assets\Square44x44Logo.png" />
-    <Content Include="Assets\StoreLogo.png" />
-    <Content Include="Assets\Wide310x150Logo.png" />
+    <Content Include="Assets\*.png" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="$(RepoRoot)THIRD-PARTY-NOTICES.md">
@@ -146,6 +145,25 @@
   <Target Name="_DropSevenZipPackagePri" BeforeTargets="_GenerateAppxPackageRecipeFile;_GenerateAppxPackageFile">
     <ItemGroup>
       <AppxPackagePayload Remove="@(AppxPackagePayload)" Condition="'%(Filename)%(Extension)' == 'resources.pri'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Add back a root resources.pri that indexes ONLY Assets\ (see AssetsResources.priconfig.xml).
+       It maps the manifest logo files (Square150x150Logo.png, Square44x44Logo.png, StoreLogo.png,
+       Wide310x150Logo.png) to their scale-* / targetsize-* / altform-unplated variants so Windows
+       picks DPI- and taskbar-size-specific artwork. It contains no FM\ / Gui\ XAML resources, so
+       it does not reintroduce the app-local PRI conflict handled by _DropSevenZipPackagePri. -->
+  <Target Name="_AddSevenZipAssetsPri"
+          DependsOnTargets="_GetSdkToolPaths"
+          AfterTargets="_DropSevenZipPackagePri"
+          BeforeTargets="_GenerateAppxPackageRecipeFile;_GenerateAppxPackageFile">
+    <Error Condition="'$(MakePriExeFullPath)' == ''" Text="MakePri.exe could not be resolved for the Assets-only resources.pri." />
+    <Exec Command="&quot;$(MakePriExeFullPath)&quot; new /pr &quot;$(MSBuildProjectDirectory)&quot; /cf &quot;$(MSBuildProjectDirectory)\AssetsResources.priconfig.xml&quot; /of &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)AssetsResources.pri&quot; /o"
+          StandardOutputImportance="low" />
+    <ItemGroup>
+      <AppxPackagePayload Include="$(IntermediateOutputPath)AssetsResources.pri">
+        <TargetPath>resources.pri</TargetPath>
+      </AppxPackagePayload>
     </ItemGroup>
   </Target>
 

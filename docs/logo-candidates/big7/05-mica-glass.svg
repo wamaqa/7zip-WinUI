@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="tb05">
+  <title id="tb05">7zip-WinUI logo B05 Mica Glass W7z</title>
+
+  <defs>
+    <clipPath id="b05-clip"><rect x="24" y="24" width="464" height="464" rx="108"/></clipPath>
+    <linearGradient id="b05-base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#16294A"/>
+    </linearGradient>
+    <filter id="b05-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="58"/>
+    </filter>
+    <filter id="b05-soft" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#020814" flood-opacity=".45"/>
+    </filter>
+    <linearGradient id="b05-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C7E8FF"/>
+    </linearGradient>
+    <linearGradient id="b05-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="b05-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".5" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".32"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#b05-clip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#b05-base)"/>
+    <g filter="url(#b05-blur)">
+      <circle cx="372" cy="130" r="128" fill="#27B4FF" opacity=".9"/>
+      <circle cx="140" cy="150" r="104" fill="#7A5CFF" opacity=".8"/>
+      <circle cx="132" cy="392" r="132" fill="#0F7BE6" opacity=".9"/>
+      <circle cx="396" cy="404" r="108" fill="#1FD3E8" opacity=".75"/>
+    </g>
+    <rect x="24" y="24" width="464" height="464" fill="#fff" opacity=".06"/>
+    <rect x="24" y="24" width="464" height="464" fill="url(#b05-shade)"/>
+  </g>
+  <rect x="28" y="28" width="456" height="456" rx="104" fill="none" stroke="url(#b05-edge)" stroke-width="3"/>
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+    <g filter="url(#b05-soft)">
+      <path d="M 51.98 197.26 L 111.44 329.27 L 153.06 236.87 L 194.68 329.27 L 254.14 197.26" fill="none" stroke="url(#b05-glass)" stroke-width="37.54" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M309.24 185.76 H429.14 L362.53 326.24" fill="none" stroke="url(#b05-glass)" stroke-width="43.60" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M423.69 292.94 H469.71 L423.69 332.90 H469.71" fill="none" stroke="#BDE8FF" stroke-width="20.59" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect x="329.96" y="176.26" width="7" height="19" rx="3.5" fill="#0B1B33" opacity=".62"/><rect x="348.13" y="176.26" width="7" height="19" rx="3.5" fill="#0B1B33" opacity=".62"/><rect x="366.30" y="176.26" width="7" height="19" rx="3.5" fill="#0B1B33" opacity=".62"/><rect x="384.46" y="176.26" width="7" height="19" rx="3.5" fill="#0B1B33" opacity=".62"/>
+  </g>
+</svg>

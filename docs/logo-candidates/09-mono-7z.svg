@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t09">
+  <title id="t09">7zip-WinUI logo 09 Mono 7z</title>
+
+  <path d="M116 140 H312 L208 372" fill="none" stroke="#0F172A" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M316 274 H394 L316 360 H396" fill="none" stroke="#0F6CBD" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="#38A8F5" stroke-width="10" stroke-linecap="round">
+    <line x1="166" y1="128" x2="166" y2="152"/>
+    <line x1="198" y1="128" x2="198" y2="152"/>
+    <line x1="230" y1="128" x2="230" y2="152"/>
+    <line x1="262" y1="128" x2="262" y2="152"/>
+  </g>
+</svg>

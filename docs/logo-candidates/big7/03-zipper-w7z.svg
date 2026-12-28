@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="tb03">
+  <title id="tb03">7zip-WinUI logo B03 Zipper W7z</title>
+
+  <defs>
+    <linearGradient id="b03-tape" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2192EE"/>
+      <stop offset=".5" stop-color="#1068D8"/>
+      <stop offset="1" stop-color="#0A45AA"/>
+    </linearGradient>
+    <linearGradient id="b03-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#E6EFF9"/>
+      <stop offset="1" stop-color="#A9BDD6"/>
+    </linearGradient>
+    <linearGradient id="b03-metal2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6FAFF"/>
+      <stop offset=".5" stop-color="#D3E0F0"/>
+      <stop offset="1" stop-color="#8AA3C3"/>
+    </linearGradient>
+    <filter id="b03-sh" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#0B2B5C" flood-opacity=".28"/>
+    </filter>
+    <filter id="b03-psh" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#06265E" flood-opacity=".35"/>
+    </filter>
+    <mask id="b03-hole">
+      <rect x="0" y="0" width="512" height="512" fill="#fff"/>
+      <circle cx="338.81" cy="357.94" r="5.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g id="glyph-w" data-glyph="W" transform="translate(80 40)">
+    <path d="M 52.92 140.85 L 109.73 323.98 L 149.50 160.79 L 189.26 323.98 L 246.07 190.85" fill="none" stroke="url(#b03-tape)" stroke-width="36.77" stroke-linecap="round" stroke-linejoin="round" filter="url(#b03-sh)"/>
+  </g>
+  <g id="glyph-7" data-glyph="7" transform="translate(0 0)">
+    <path d="M301.23 172.46 H426.75 L357.01 319.54" fill="none" stroke="url(#b03-tape)" stroke-width="45.64" stroke-linecap="round" stroke-linejoin="round" filter="url(#b03-sh)"/>
+    <g id="glyph-7-teeth">
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(315.23 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(327.73 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(340.23 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(352.73 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(365.23 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(377.73 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(390.23 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(402.73 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(415.23 164.26) rotate(0.0)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(428.38 188.15) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(423.03 199.45) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(417.67 210.74) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(412.32 222.04) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(406.96 233.33) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(401.61 244.63) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(396.25 255.92) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(390.90 267.22) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(385.54 278.51) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(380.19 289.81) rotate(115.4)" fill="#FFFFFF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(321.48 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(333.98 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(346.48 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(358.98 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(371.48 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(383.98 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(396.48 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(408.98 180.66) rotate(0.0)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(410.89 186.77) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(405.53 198.07) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(400.18 209.36) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(394.82 220.66) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(389.47 231.95) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(384.11 243.25) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(378.76 254.54) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(373.40 265.84) rotate(115.4)" fill="#9AD6FF"/>
+      <rect x="-3.75" y="-9" width="7.5" height="18" rx="3" transform="translate(368.04 277.13) rotate(115.4)" fill="#9AD6FF"/>
+    </g>
+    <g id="glyph-7-pull-tab" filter="url(#b03-psh)" mask="url(#b03-hole)">
+      <rect x="-24" y="-11.5" width="48" height="23" rx="10.5" transform="translate(337.31 361.10) rotate(115.4)" fill="url(#b03-metal2)" stroke="#557298" stroke-opacity=".75" stroke-width="1.8"/>
+    </g>
+    <g id="glyph-7-slider" transform="translate(355.30 323.15) rotate(115.4)">
+      <rect x="-27" y="-23" width="54" height="46" rx="12" fill="url(#b03-metal)" stroke="#557298" stroke-opacity=".75" stroke-width="1.8"/>
+      <rect x="-16" y="-11" width="32" height="22" rx="6" fill="#8FA9C8" opacity=".7"/>
+      <rect x="-12" y="-15" width="24" height="4" rx="2" fill="#fff" opacity=".7"/>
+    </g>
+  </g>
+  <g id="glyph-z" data-glyph="z" transform="translate(0 0)">
+    <path d="M421.04 284.67 H469.22 L421.04 326.51 H469.22" fill="none" stroke="#0F6CD8" stroke-width="21.55" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

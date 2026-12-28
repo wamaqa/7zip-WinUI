@@ -342,7 +342,7 @@ python build\gen_sevenzip_sources.py
 
 - 打包方式：由独立的 Windows Application Packaging Project `7zip.WinUI.Package`（`src/7zip.WinUI.Package/7zip.WinUI.Package.wapproj`）完成，**不再使用打包脚本**。`7zip.WinUI.Fm`/`7zip.WinUI.Gui` 保持 `WindowsPackageType=None`（VS 中可直接启动调试）；WAP 通过 `GenerateAppxPackageOnBuild=true`、`EntryPointExe=FM\7zFM.exe`、`AppxManifest=Package.appxmanifest` 等项目设置驱动打包，内部目标 `_BuildSevenZipApps` 构建三个应用工程，`_AddSevenZipAppPayload` 以 `Content/Link` 将 `FM\`、`Gui\` 负载加入包，`_AddSevenZipAppPriPayload` 补回各应用自己的 PRI。
 - 修改版本：编辑 `src/7zip.WinUI.Package/Package.appxmanifest` 的 `<Identity Version>`（当前 `1.0.0.0`）；`ProcessorArchitecture` 由 WAP 按构建平台自动写入生成的 `AppxManifest.xml`。
-- 资源：直接修改 `src/7zip.WinUI.Package/Assets`（占位 Logo 与 `7zip.ico` 已提交，无需脚本生成）。
+- 资源：`src/7zip.WinUI.Package/Assets` 下的 Logo 与 `7zip.ico` 由主方案 `docs/logo-candidates/big7/03-zipper-w7z.svg` 导出（脚本 `docs/logo-candidates/big7/export_msix_icons.py`，需要 Chrome/Edge + Pillow）；也可直接替换/编辑其中的 PNG 与 ICO。WAP 工程以 `Assets\*.png` 通配包含全部 Logo 与 scale/targetsize 变体。包根 `resources.pri` 由 `_AddSevenZipAssetsPri` 目标用 `AssetsResources.priconfig.xml` 调用 MakePri 生成（仅索引 `Assets\`，把各 Logo 映射到 `scale-*` / `targetsize-*` / `altform-unplated` 变体）；打包管线自带的 `resources.pri`（含 FM\ / Gui\ XAML 资源）仍由 `_DropSevenZipPackagePri` 丢弃，两个目标互不冲突。
 - 打包（构建即打包）：
   ```powershell
   msbuild 7zip.WinUI.sln -p:Configuration=Release -p:Platform=x64 -m
