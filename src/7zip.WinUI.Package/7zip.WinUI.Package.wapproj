@@ -141,29 +141,14 @@
   </Target>
 
   <!-- Drop the packaging pipeline's root resources.pri; it conflicts with the app-local
-       PRI/XBF resources under FM\ and Gui\ and makes XAML fail at startup in the package. -->
+       PRI/XBF resources under FM\ and Gui\ and makes XAML fail at startup in the package.
+       Do NOT add an Assets-only root resources.pri back: verified by install test that any
+       package-root resources.pri (even one indexing only Assets\) makes 7zFM.exe crash in
+       Microsoft.UI.Xaml.dll (0xc000027b). Without it the manifest's base logo files
+       (Assets\Square150x150Logo.png etc.) are used directly. -->
   <Target Name="_DropSevenZipPackagePri" BeforeTargets="_GenerateAppxPackageRecipeFile;_GenerateAppxPackageFile">
     <ItemGroup>
       <AppxPackagePayload Remove="@(AppxPackagePayload)" Condition="'%(Filename)%(Extension)' == 'resources.pri'" />
-    </ItemGroup>
-  </Target>
-
-  <!-- Add back a root resources.pri that indexes ONLY Assets\ (see AssetsResources.priconfig.xml).
-       It maps the manifest logo files (Square150x150Logo.png, Square44x44Logo.png, StoreLogo.png,
-       Wide310x150Logo.png) to their scale-* / targetsize-* / altform-unplated variants so Windows
-       picks DPI- and taskbar-size-specific artwork. It contains no FM\ / Gui\ XAML resources, so
-       it does not reintroduce the app-local PRI conflict handled by _DropSevenZipPackagePri. -->
-  <Target Name="_AddSevenZipAssetsPri"
-          DependsOnTargets="_GetSdkToolPaths"
-          AfterTargets="_DropSevenZipPackagePri"
-          BeforeTargets="_GenerateAppxPackageRecipeFile;_GenerateAppxPackageFile">
-    <Error Condition="'$(MakePriExeFullPath)' == ''" Text="MakePri.exe could not be resolved for the Assets-only resources.pri." />
-    <Exec Command="&quot;$(MakePriExeFullPath)&quot; new /pr &quot;$(MSBuildProjectDirectory)&quot; /cf &quot;$(MSBuildProjectDirectory)\AssetsResources.priconfig.xml&quot; /of &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)AssetsResources.pri&quot; /o"
-          StandardOutputImportance="low" />
-    <ItemGroup>
-      <AppxPackagePayload Include="$(IntermediateOutputPath)AssetsResources.pri">
-        <TargetPath>resources.pri</TargetPath>
-      </AppxPackagePayload>
     </ItemGroup>
   </Target>
 

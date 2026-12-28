@@ -69,7 +69,7 @@
 | 任务栏 / 开始列表 | `Square44x44Logo.targetsize-{16,24,32,48,256}.png` 及同尺寸 `_altform-unplated.png` | 16 / 24 / 32 / 48 / 256 |
 | 应用图标 | `7zip.ico`(PNG 压缩帧,32 位 RGBA) | 16 / 20 / 24 / 32 / 40 / 48 / 64 / 128 / 256 |
 
-- 所有 PNG 为透明底 RGBA;`7zip.WinUI.Package.wapproj` 已改为 `Assets\*.png` 通配包含全部变体,并由 `_AddSevenZipAssetsPri` 目标用 `AssetsResources.priconfig.xml` 生成仅索引 `Assets\` 的包根 `resources.pri`(使 scale / targetsize / altform-unplated 变体可被资源系统解析;打包管线自带的、含 FM/Gui XAML 资源的 `resources.pri` 仍被丢弃)。
+- 所有 PNG 为透明底 RGBA;`7zip.WinUI.Package.wapproj` 已改为 `Assets\*.png` 通配包含全部变体。**包内不含包根 `resources.pri`**:实测即使放入只索引 `Assets\` 的根 `resources.pri`,`7zFM.exe` 也会在 `Microsoft.UI.Xaml.dll` 启动崩溃(`0xc000027b`),所以 `scale-*` / `targetsize-*` 变体目前只是随包携带,实际生效的是清单直接引用的 4 张基础 Logo(`Square150x150Logo.png` 150、`Square44x44Logo.png` 44、`StoreLogo.png` 50、`Wide310x150Logo.png` 310×150)与 `7zip.ico`。
 - 重新导出(修改 `03-zipper-w7z.svg` 后):`python docs/logo-candidates/big7/export_msix_icons.py`(需要 Chrome 或 Edge、Pillow)。
 - 提示:16–24px 下齿牙与拉片细节会糊成一体,如需更清晰的小图标可另行提供简化版用于 targetsize 小尺寸。
 
