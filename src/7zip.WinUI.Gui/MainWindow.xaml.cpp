@@ -246,7 +246,14 @@ namespace winrt::SevenZip::Gui::implementation
         {
             if (alive->load())
             {
-                ResizeProgressWindow();
+                if (m_addDialogOpen)
+                {
+                    ResizeAddDialogWindow();
+                }
+                else
+                {
+                    ResizeProgressWindow();
+                }
                 CenterWindowOnScreen();
             }
         });
@@ -560,6 +567,7 @@ namespace winrt::SevenZip::Gui::implementation
         m_archivePath = archivePath;
         m_isUpdate = isUpdateOperation;
         m_auxMode = AuxMode::None;
+        m_addDialogOpen = false;
         OutputScroll().Visibility(Visibility::Collapsed);
         OutputText().Text(L"");
         MessageText().Text(L"");
@@ -592,6 +600,10 @@ namespace winrt::SevenZip::Gui::implementation
             InitializeTaskbar();
         }
         m_taskbar.SetIndeterminate();
+
+        // The -ad add dialog enlarges the window; any operation returns to the compact progress layout.
+        ResizeProgressWindow();
+        CenterWindowOnScreen();
     }
 
     void MainWindow::ResetProgressStats()
@@ -794,7 +806,7 @@ namespace winrt::SevenZip::Gui::implementation
         }
     }
 
-    void MainWindow::ResizeProgressWindow()
+    void MainWindow::ResizeWindowForContent(double widthDip, double heightDip)
     {
         try
         {
@@ -808,13 +820,41 @@ namespace winrt::SevenZip::Gui::implementation
                 scale = 1.0;
             }
             winrt::Windows::Graphics::SizeInt32 size{};
-            size.Width = static_cast<std::int32_t>(620.0 * scale + 0.5);
-            size.Height = static_cast<std::int32_t>(480.0 * scale + 0.5);
-            this->AppWindow().Resize(size);
+            size.Width = static_cast<std::int32_t>(widthDip * scale + 0.5);
+            size.Height = static_cast<std::int32_t>(heightDip * scale + 0.5);
+
+            const auto appWindow = this->AppWindow();
+            if (auto const displayArea = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(
+                    appWindow.Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Primary))
+            {
+                const auto workArea = displayArea.WorkArea();
+                // Never grow beyond the work area: overlays are centred and scroll internally.
+                if (size.Width > workArea.Width)
+                {
+                    size.Width = workArea.Width;
+                }
+                if (size.Height > workArea.Height)
+                {
+                    size.Height = workArea.Height;
+                }
+            }
+            appWindow.Resize(size);
         }
         catch (...)
         {
         }
+    }
+
+    void MainWindow::ResizeProgressWindow()
+    {
+        ResizeWindowForContent(620.0, 480.0);
+    }
+
+    void MainWindow::ResizeAddDialogWindow()
+    {
+        // AddDialogOverlay is an 820x720 DIP card (AddHelpOverlay 640x580); give it a little margin
+        // so the dialog is not clipped by the compact 620x480 progress window.
+        ResizeWindowForContent(900.0, 760.0);
     }
 
     void MainWindow::CenterWindowOnScreen()
@@ -2316,6 +2356,9 @@ namespace winrt::SevenZip::Gui::implementation
         UpdateAddDialogMemoryEstimate();
 
         AddDialogOverlay().Visibility(Visibility::Visible);
+        m_addDialogOpen = true;
+        ResizeAddDialogWindow();
+        CenterWindowOnScreen();
         AddDialogArchiveBox().Focus(FocusState::Programmatic);
     }
 

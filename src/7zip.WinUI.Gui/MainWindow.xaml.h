@@ -119,7 +119,9 @@ namespace winrt::SevenZip::Gui::implementation
         void StopProgressClock();
         void RefreshProgressView();
         void UpdateWindowTitle(int percent);
+        void ResizeWindowForContent(double widthDip, double heightDip);
         void ResizeProgressWindow();
+        void ResizeAddDialogWindow();
         void CenterWindowOnScreen();
         std::wstring LocalizePhase(const std::wstring& phase) const;
 
@@ -186,6 +188,7 @@ namespace winrt::SevenZip::Gui::implementation
         Core::UpdateRequest m_pendingAddRequest;
         Core::ExtractRequest m_pendingExtractRequest;
         bool m_pendingAddAppendExtension = false;
+        bool m_addDialogOpen = false;
         bool m_addDialogUpdating = false;
         bool m_addSfxAvailable = false;
         std::wstring m_addCurrentExt;

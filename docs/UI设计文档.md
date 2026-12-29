@@ -25,7 +25,7 @@
 | 错误文案 | 红色 `Foreground="#C04040"`,默认折叠,出错时显示 | `ProgressMessage`、`CompressErrorText`、`AddDialogErrorText`、`MessageText` |
 | 列表行 | `ListView` 固定 5 列(Name / Size / Modified / Attributes / CRC),列头按钮点击排序 | `FileList` + `ItemTemplate`(绑定 `FileItem`) |
 | 无障碍 | `AutomationProperties.Name`(按钮 / 输入框),`x:Name` 同时成为 UI Automation 的 `AutomationId` | 两个 `MainWindow.xaml` |
-| 窗口尺寸 | 7zFM:恢复 `settings.json` 上次尺寸(默认约 1160×600 DIP);7zG:固定 620×480 DIP(按 DPI 缩放) | `ApplyWindowSizeFromSettings()`(`Fm:3738`)、`ResizeProgressWindow()`(`Gui:797`) |
+| 窗口尺寸 | 7zFM:恢复 `settings.json` 上次尺寸(默认约 1160×600 DIP);7zG:进度态固定 620×480 DIP;`-ad` 添加对话框显示时临时放大到 900×760 DIP(按 DPI 缩放,不超过屏幕工作区),开始执行后恢复 620×480 | `ApplyWindowSizeFromSettings()`(`Fm:3738`)、`ResizeWindowForContent()` / `ResizeProgressWindow()` / `ResizeAddDialogWindow()`(`Gui:806` 起) |
 
 ---
 
@@ -40,9 +40,9 @@
 | ![设置](ui-design/05-fm-settings.png) | 设置对话框 | 7zFM | `SettingsOverlay` | 同上 + `src/7zip.UI/Settings.*` |
 | ![关于](ui-design/06-fm-about.png) | 关于 7zip-WinUI | 7zFM | `InfoOverlay` | 同上 + `src/7zip.UI/AppInfo.*` |
 | ![7zG 空闲/错误态](ui-design/07-gz-host-idle.png) | 7zG 无参数启动(命令错误态) | 7zG | `RootGrid` | `src/7zip.WinUI.Gui/MainWindow.xaml`、`MainWindow.xaml.cpp` |
-| ![7zG 添加对话框](ui-design/08-gz-add-dialog.png) | 7zG `a -ad` 添加到压缩包对话框 ⚠ 见 §5 | 7zG | `AddDialogOverlay` | 同上 |
+| ![7zG 添加对话框](ui-design/08-gz-add-dialog.png) | 7zG `a -ad` 添加到压缩包对话框(窗口放大到 900×760) | 7zG | `AddDialogOverlay` | 同上 |
 | ![7zG 压缩选项](ui-design/09-gz-add-options.png) | 7zG 压缩「选项」子对话框 | 7zG | `AddOptionsOverlay` | 同上 |
-| ![7zG 压缩帮助](ui-design/10-gz-add-help.png) | 7zG「添加到压缩包 - 帮助」⚠ 见 §5 | 7zG | `AddHelpOverlay` | 同上 |
+| ![7zG 压缩帮助](ui-design/10-gz-add-help.png) | 7zG「添加到压缩包 - 帮助」 | 7zG | `AddHelpOverlay` | 同上 |
 | ![7zG 解压对话框](ui-design/11-gz-extract-dialog.png) | 7zG `x -ad` 解压对话框 | 7zG | `ExtractDialogOverlay` | 同上 |
 | ![7zG 压缩进度](ui-design/13-gz-compress-progress.png) | 7zG 压缩进行中 | 7zG | `RootGrid`(进度态) | 同上 |
 | ![7zG 压缩完成](ui-design/12-gz-done.png) | 7zG 压缩完成 | 7zG | `RootGrid`(完成态) | 同上 |
@@ -174,7 +174,7 @@
 ![7zG 压缩帮助](ui-design/10-gz-add-help.png)
 ![7zG 解压对话框](ui-design/11-gz-extract-dialog.png)
 
-- `AddDialogOverlay`(Width 820、MaxHeight 720):由 `ShowAddDialog(...)` 在 `7zG.exe a -ad …` 时显示。表单结构与 7zFM `CompressOverlay` 对应(Archive / 更新方式 / 路径模式 / 格式 / 等级 / 方法 / 字典 / 字长 / 线程 / 分卷 / 固实 / 内存限制 / `AddDialogMemoryText` / 加密 / 头加密 / 加密算法 / 显示密码 / SFX / 共享文件 / 完成后删除源文件 / 参数 / `AddDialogErrorText`),底部 `AddDialogOptionsButton`、`AddDialogHelpButton`、`AddDialogOkButton`、`AddDialogCancelButton`。
+- `AddDialogOverlay`(Width 820、MaxHeight 720):由 `ShowAddDialog(...)` 在 `7zG.exe a -ad …` 时显示。显示时会调用 `ResizeAddDialogWindow()` 把窗口放大到 900×760 DIP(按 DPI 缩放并夹到屏幕工作区)后居中,避免对话框被 620×480 的进度窗口裁切;点击「确定」进入压缩进度(`ShowProgressUi`)或取消关闭时恢复 620×480。表单结构与 7zFM `CompressOverlay` 对应(Archive / 更新方式 / 路径模式 / 格式 / 等级 / 方法 / 字典 / 字长 / 线程 / 分卷 / 固实 / 内存限制 / `AddDialogMemoryText` / 加密 / 头加密 / 加密算法 / 显示密码 / SFX / 共享文件 / 完成后删除源文件 / 参数 / `AddDialogErrorText`),底部 `AddDialogOptionsButton`、`AddDialogHelpButton`、`AddDialogOkButton`、`AddDialogCancelButton`。
 - 事件:`OnAddDialogOkClick`、`OnAddDialogCancelClick`、`OnAddDialogFormatChanged`、`OnAddDialogOptionChanged`、`OnAddDialogOptionTextChanged`、`OnAddDialogCheckChanged`、`OnAddDialogShowPasswordChanged`、`OnAddDialogSfxCheckChanged`、`OnAddDialogBrowseClick`、`OnAddDialogHistoryChanged`、`OnAddDialogOptionsClick` / `OnAddDialogOptionsOkClick` / `OnAddDialogOptionsCancelClick`、`OnAddDialogHelpClick` / `OnAddDialogHelpCloseClick`。
 - 格式联动 `RefreshAddDialogFormatUi`(`Gui:1843`):`AddDialogEncryptAlgoLabel` / `AddDialogEncryptAlgoCombo` / `AddDialogShowPasswordCheck` 随 `supportsEncryption` 折叠;`AddDialogHeaderEncCheck` 随 `supportsHeaderEncryption` 折叠。
 - `AddOptionsOverlay`(Width 520):`AddOptSymLinksCheck`、`AddOptHardLinksCheck`、`AddOptAltStreamsCheck`、`AddOptSecurityCheck`、`AddOptSetArcMTimeCheck`、`AddOptPreserveATimeCheck`。
@@ -202,16 +202,17 @@
 | 7zFM `ProgressOverlay` / `PasswordOverlay` / `OverwriteOverlay` / `InputOverlay` | ✅ 正常 | 默认 Collapsed 属预期;显示时内容完整 |
 | 7zG 进度 / 完成 / 错误态窗口 | ✅ 完整 | 620×480 窗口与内容匹配;`RemainingRow/FilesRow/TotalSizeRow`(基准测试)、`PackedRow/RatioRow`(非压缩)按模式折叠为设计行为 |
 | 7zG `AddOptionsOverlay`(520) / `ExtractDialogOverlay`(520) | ✅ 完整 | 宽度小于窗口 |
-| **7zG `AddDialogOverlay`(820×720)** | ❌ **被裁切** | 7zG 窗口固定 620×480,`ShowAddDialog` 未调整窗口尺寸,对话框左右及上下均超出窗口边缘被裁掉(截图 08:左侧“添加到压缩包”标题被切、底部按钮被切) |
-| **7zG `AddHelpOverlay`(640×580)** | ❌ **被裁切** | 宽 640 > 620、高 580 > 480,文本左右被切(截图 10) |
+| 7zG `AddDialogOverlay`(820×720) | ✅ 已修复 | 排查时发现:7zG 窗口固定 620×480,`ShowAddDialog` 未调整窗口,对话框左右及上下被裁掉。修复后显示时窗口放大到 900×760 并居中,完整显示(截图 08) |
+| 7zG `AddHelpOverlay`(640×580) | ✅ 已修复 | 随 `AddDialogOverlay` 的窗口放大一并完整显示(截图 10) |
 
-**结论**
+**结论与修复记录**
 1. 7zFM 侧未发现默认展示被折叠的问题;所有「默认 Collapsed」均只用于运行期提示(进度/密码/覆盖确认/输入/错误红字/完成后按钮),由状态机按预期显示。
-2. **7zG `-ad` 的「添加到压缩包」对话框(及帮助)存在默认展示被折叠(裁切)的问题**:窗口固定 620×480 DIP(`ResizeProgressWindow`,`Gui/MainWindow.xaml.cpp:797`,在 `RootGrid.Loaded` 调用),而 `AddDialogOverlay` 固定宽 820、`MaxHeight=720`,`AddHelpOverlay` 固定宽 640、`MaxHeight=580`,均超出窗口。
-3. 建议修复(尚未改代码):
-   - 方案 A(简单):`ShowAddDialog` 前把 7zG 窗口按 DPI 调整为可容纳对话框的尺寸(建议 ≥ 860×700 DIP,并居中),对话框关闭/开始执行任务时恢复 620×480;`AddHelpOverlay` 随窗口尺寸即可放下。
-   - 方案 B(响应式):把 `AddDialogOverlay` / `AddHelpOverlay` 卡片宽度改为随窗口自适应(如 `Width="Auto"` + `MaxWidth="820"` + 外边距,或绑定窗口宽度取较小值),高度靠内部 `ScrollViewer` 滚动。
-   - 建议同时为 `AddDialogOverlay` 的底部按钮栏保留 `RowDefinition Height="Auto"`,避免内容把按钮挤出可视区域。
+2. **已修复 7zG `-ad` 对话框被裁切(默认折叠)的问题**(`src/7zip.WinUI.Gui/MainWindow.xaml.cpp`、`MainWindow.xaml.h`):
+   - 新增 `ResizeWindowForContent(widthDip, heightDip)`:按 `RootGrid().XamlRoot().RasterizationScale()` 计算像素尺寸,并夹到主显示器工作区,避免小屏被放大到屏幕外;`ResizeProgressWindow()` 改为调用它(620×480)。
+   - 新增 `ResizeAddDialogWindow()`(900×760):`ShowAddDialog` 末尾置 `m_addDialogOpen = true` 并调用它 + `CenterWindowOnScreen()`;`RootGrid.Loaded` 根据 `m_addDialogOpen` 选择进度窗口或添加对话框尺寸(兼容命令行启动、Loaded 晚于 `ShowAddDialog` 的顺序)。
+   - `ShowProgressUi`(进入压缩/解压/测试进度)置 `m_addDialogOpen = false` 并调用 `ResizeProgressWindow()` + `CenterWindowOnScreen()`,使点击「确定」开始执行后窗口恢复 620×480 的紧凑进度布局。
+   - 实机验证(Release x64 重新打包并重新注册布局):`7zG.exe a -ad …` 窗口 900×760,「添加到压缩包」、帮助、选项均完整显示;点击「确定」后窗口恢复 620×480,完成态正常;截图 08/09/10 已用修复后的画面替换。
+3. 说明:`AddDialogOverlay` 表单内容高度略大于卡片可视区时仍由内部 `ScrollViewer` 滚动(与 7zFM 同一套布局),底部按钮栏固定在卡片底部始终可见。
 
 ---
 
@@ -219,4 +220,4 @@
 
 - 采集环境:Windows 11(2560×1440,125% 显示缩放),已安装的 Release x64 MSIX(`artifacts/msix/7zip.WinUI.Package_1.0.0.0_x64_Test`,开发模式布局注册),界面语言中文。
 - 采集方式:对目标进程主窗口句柄调用 `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT=2)`,仅截取应用窗口客户区(含页内覆盖层),不包含桌面与其他窗口;7zG `-ad` 场景用 `7zG.exe a -ad …`、`7zG.exe x -ad …` 触发,进度/完成场景用 60 MB 随机数据压缩/解压复现。
-- 图片未做任何修图,仅按窗口实际像素保存(7zFM 1453×753,7zG 620×480)。
+- 图片未做任何修图,仅按窗口实际像素保存(7zFM 1453×753;7zG 进度/完成态 620×480,`-ad` 添加对话框相关 900×760,均为 100% 缩放下的像素尺寸)。
