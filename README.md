@@ -25,6 +25,7 @@
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)：开发指南（环境、构建/测试、分层职责、扩展流程、调试与排查、代码约定）
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构与内部机制（静态注册、数据流、线程/生命周期、设置与 Shell 扩展）
+- [docs/UI设计文档.md](docs/UI设计文档.md)：界面设计文档（全部窗口/对话框实机截图与 XAML 节点/事件/源文件对应、默认折叠排查结论）
 - [docs/CORE_API.md](docs/CORE_API.md)：`SevenZip::Core` C++ API 参考与示例
 - [docs/CLI.md](docs/CLI.md)：7zG 命令行兼容开关说明
 - [docs/INSTALL.md](docs/INSTALL.md)：打包、签名、MSIX 安装与发布说明
