@@ -72,6 +72,13 @@
     <!-- Logo assets exported from B03 Zipper W7z: base names + scale/targetsize variants
          (see docs/logo-candidates/big7/export_msix_icons.py). -->
     <Content Include="Assets\7zip.ico" />
+    <!-- Base names referenced directly by Package.appxmanifest (no root resources.pri
+         in the package, so scale-qualified files do not resolve to these). -->
+    <Content Include="Assets\BadgeLogo.png" />
+    <Content Include="Assets\LargeTile.png" />
+    <Content Include="Assets\SmallTile.png" />
+    <Content Include="Assets\SplashScreen.png" />
+    <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\BadgeLogo.scale-100.png" />
     <Content Include="Assets\BadgeLogo.scale-125.png" />
     <Content Include="Assets\BadgeLogo.scale-150.png" />
